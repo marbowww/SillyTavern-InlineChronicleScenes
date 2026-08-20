@@ -1,0 +1,7 @@
+# Internal planning documents (not part of the extension)
+plans-and-ideas.txt
+architectural-lessons.md
+
+# OS/editor noise
+Thumbs.db
+.DS_Store
