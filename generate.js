@@ -13,6 +13,7 @@ import { extractReasoningFromData } from '../../../../scripts/reasoning.js';
 import { sendOpenAIRequest } from '../../../../scripts/openai.js';
 import { amount_gen, createRawPrompt } from "../../../../script.js";
 import { generateTextGenWithStreaming, getTextGenGenerationData } from '../../../../scripts/textgen-settings.js';
+import { BuildSceneSource, BuildLegacySummarySource } from './scene-source.js';
 
 /*
 import
@@ -50,11 +51,25 @@ import
 	SafeJsonStringify,
 } from './common.js';
 
+// Re-export so the orchestrator feeds the same prepared source to both
+// prompt and fingerprint.
+export { BuildSceneSource } from './scene-source.js';
+
 // =========================
 // Summary Generation Main
 // =========================
 
-export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMessages, stContext, icsSettings)
+/**
+ * Build the prompt from a PREPARED Scene source (scene-source.js).
+ * The source is passed through verbatim: no second filtering.
+ * @param {number} msgIndex - Summary position index (unused by Chronicle flow).
+ * @param {number} numMsgAfterSummary - Messages after the summary position.
+ * @param {Array<object>} sceneSource - Prepared source from BuildSceneSource.
+ * @param {object} stContext - SillyTavern context.
+ * @param {object} icsSettings - Extension settings.
+ * @returns {Promise<object>} { promptOk, promptMsg, promptError }.
+ */
+export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSource, stContext, icsSettings)
 {
 	const icsInstance = GetICSInstance();
 
@@ -106,29 +121,15 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 				+ ";\nTotal: " + (resSize + instructionTokenTotal) + " of " + ctxSize + " context."
 		};
 
-	// - Content to Summarise
+	// - Content to Summarise (prepared Scene source, used verbatim)
 	let summariseMsg = [];
 	let messagesToSummariseTokenCount = 0;
 
-	for (const [index, msg] of originalMessages.entries())
+	for (const msg of sceneSource)
 	{
-		const localDepth = originalMessages.length - index - 1 + numMsgAfterSummary;
-		if (!msg.is_system)
-		{
-			let msgText = msg.mes.trim();
-			if (icsInstance.regexEnabled && icsSettings.regexPreGenerate)
-			{
-				msgText = getRegexedString(msgText,
-					msg.is_user ? regex_placement.USER_INPUT : regex_placement.AI_OUTPUT,
-					{ isPrompt: true, isEdit: false, depth: localDepth });
-			}
-
-			if (msgText.length > 0)
-			{
-				messagesToSummariseTokenCount += await stContext.getTokenCountAsync(msgText);
-				summariseMsg.push({ content: msgText, role: msg.is_user ? "user" : "assistant" });
-			}
-		}
+		const msgText = msg.content;
+		messagesToSummariseTokenCount += await stContext.getTokenCountAsync(msgText);
+		summariseMsg.push({ content: msgText, role: msg.role });
 	}
 	if (summariseMsg.length == 0)
 		return { promptOk: false, promptText: "", promptError: "No messages to summarise. Are all messages in the selected range hidden or blank?" };
@@ -167,7 +168,7 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 		if (!msg.is_system)
 		{
 			let msgText = msg.mes.trim();
-			const localDepth = originalMessages.length + numMsgAfterSummary + (msgIndex - 1 - i);
+			const localDepth = sceneSource.length + numMsgAfterSummary + (msgIndex - 1 - i);
 			if (icsInstance.regexEnabled && icsSettings.regexPreGenerate)
 			{
 				msgText = getRegexedString(msgText,

@@ -60,8 +60,9 @@ import
 	MakeSummaryPrompt,
 	StartGenerate,
 	FinishGenerate,
+	BuildSceneSource,
+	BuildLegacySummarySource,
 } from './generate.js'
-
 // =========================
 // Helpers
 // =========================
@@ -332,9 +333,17 @@ async function GenerateSummaryAI()
 		return false;
 	}
 
-	// Prepare original messages and prompt
+	// Prepare Scene source and prompt
 	const originalMessages = stContext.chat.slice(selection.start, selection.end + 1);
-	const { promptOk, promptMsg, promptError } = await MakeSummaryPrompt(selection.start, stContext.chat.length - (selection.end + 1), originalMessages, stContext, gSettings);
+	const sceneSource = BuildSceneSource(stContext.chat, selection.start, selection.end);
+	if (!sceneSource.ok)
+	{
+		ShowError("Failed to prepare Scene source.\n" + sceneSource.error);
+		stContext.activateSendButtons();
+		icsInstance.operationLock = false;
+		return false;
+	}
+	const { promptOk, promptMsg, promptError } = await MakeSummaryPrompt(selection.start, stContext.chat.length - (selection.end + 1), sceneSource.messages, stContext, gSettings);
 
 	if (!promptOk)
 	{
@@ -476,7 +485,9 @@ async function RegenerateSummary(msgIndex)
 	}
 
 	const originalMessages = summaryMsg[kExtraDataKey][kOriginalMessagesKey];
-	const { promptOk, promptMsg, promptError } = await MakeSummaryPrompt(msgIndex, stContext.chat.length - (msgIndex + 1), originalMessages, stContext, gSettings);
+	const icsInstance = GetICSInstance();
+	const legacySource = await BuildLegacySummarySource(originalMessages, stContext.chat.length - (msgIndex + 1), stContext, icsInstance, gSettings, getRegexedString, regex_placement);
+	const { promptOk, promptMsg, promptError } = await MakeSummaryPrompt(msgIndex, stContext.chat.length - (msgIndex + 1), legacySource, stContext, gSettings);
 
 	if (!promptOk)
 	{

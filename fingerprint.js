@@ -1,43 +1,17 @@
 // SillyTavern - Inline Chronicle Scenes Extension - Source Fingerprint
 //
-// P0 Contract of Source: a pure module.
-//
-// Responsibilities:
-//   * Normalize messages of a selected range into a stable, order-aware payload.
-//   * Compute a SHA-256 fingerprint of that payload via the Web Crypto API.
-//
-// Invariants (must never be violated):
-//   1. The same range produces the same fingerprint.
-//       Changing text, role, name, or order produces a different fingerprint.
-//   2. Computing a fingerprint MUST NOT mutate message objects or stContext.chat.
-//      The module never receives stContext and never writes to chatMetadata.
-//   3. No asynchronous dependency except Web Crypto (crypto.subtle), which is
-//      available in SillyTavern's browser environment.
-//
-// The fingerprint is not a unique identifier by itself: matching is always
-// checked together with range boundaries and Entry ownership (see the
-// decision table in plans-and-ideas.txt and architectural-lessons.md).
-
-// =========================
-// Constants
-// =========================
+// Pure SHA-256 fingerprint of a selected range or prepared Scene source.
+// Never mutates inputs. Details: architectural-lessons.md.
 
 export const kFingerprintAlgorithm = "SHA-256";
 export const kFingerprintPrefix = "sha256:";
 
 // Fields of a SillyTavern message that participate in Scene generation.
-// Order matters and is preserved: the sequence itself is part of the source.
 const kFingerprintMessageFields = ["role", "name", "mes"];
 
-// =========================
-// Pure normalization
-// =========================
-
 /**
- * Pick only the generation-relevant fields from a message.
- * Never mutates the source object: returns a new plain object.
  * @param {object} msg - SillyTavern message object.
- * @returns {object} Normalized { role, name, mes } record.
+ * @returns {object} Normalized { role, name, mes } record (new object).
  */
 export function NormalizeMessage(msg)
 {
@@ -59,10 +33,11 @@ export function NormalizeMessage(msg)
 }
 
 /**
- * Normalize a range of messages into a stable array of records.
- * The order of messages is preserved: the sequence is part of the source.
- * @param {Array<object>} messages - Message objects from start..end inclusive.
- * @returns {Array<object>} Array of normalized records (never null).
+ * Normalize a range of messages, preserving order.
+ * Chronicle flow normally feeds prepared records from scene-source.js
+ * through BuildFingerprintPayload instead.
+ * @param {Array<object>} messages - Message objects.
+ * @returns {Array<object>} Normalized records.
  */
 export function NormalizeMessages(messages)
 {
@@ -77,16 +52,10 @@ export function NormalizeMessages(messages)
 	return normalized;
 }
 
-// =========================
-// Stable serialization
-// =========================
-
 /**
- * Serialize normalized records into a stable JSON string.
- * "Stable" means: same data always produces the same string.
- * The array order is preserved, so a reordered range yields a different string.
+ * Stable JSON serialization of normalized records (order preserved).
  * @param {Array<object>} normalizedMessages - Output of NormalizeMessages.
- * @returns {string} Stable JSON string (never null).
+ * @returns {string} Stable JSON string.
  */
 export function SerializeNormalizedMessages(normalizedMessages)
 {
@@ -95,26 +64,35 @@ export function SerializeNormalizedMessages(normalizedMessages)
 	return JSON.stringify(normalizedMessages);
 }
 
-// =========================
-// Fingerprint
-// =========================
-
 /**
- * Compute the fingerprint payload string for a message range.
- * Pure: does not touch stContext or message objects.
- * @param {Array<object>} messages - Message objects from start..end inclusive.
+ * Payload for hashing. Accepts raw messages OR prepared records from
+ * scene-source.js ({ role, name, content }); only role/name/mes are read.
+ * @param {Array<object>} messages - Message objects or prepared records.
  * @returns {string} Stable JSON string.
  */
 export function BuildFingerprintPayload(messages)
 {
+	if (!Array.isArray(messages))
+		return SerializeNormalizedMessages([]);
+
+	// Prepared records from scene-source.js carry { role, name, content }.
+	const preparedRecords = messages.every(msg => msg && msg.content !== undefined && msg.role !== undefined);
+	if (preparedRecords)
+	{
+		const normalized = messages.map(msg => ({
+			role: msg.role,
+			name: msg.name ?? "",
+			mes: msg.content,
+		}));
+		return SerializeNormalizedMessages(normalized);
+	}
+
 	return SerializeNormalizedMessages(NormalizeMessages(messages));
 }
 
 /**
- * Compute the SHA-256 fingerprint of a message range.
- * Async only because of Web Crypto (crypto.subtle).
- * @param {Array<object>} messages - Message objects from start..end inclusive.
- * @returns {Promise<string>} Fingerprint in the form "sha256:<hex>".
+ * @param {Array<object>} messages - Message objects or prepared records.
+ * @returns {Promise<string>} Fingerprint "sha256:<hex>".
  */
 export async function ComputeFingerprint(messages)
 {
@@ -128,7 +106,6 @@ export async function ComputeFingerprint(messages)
 }
 
 /**
- * Compare a stored fingerprint string with a freshly computed one.
  * @param {string} stored - Value from chat metadata (e.g. "sha256:...").
  * @param {string} computed - Value from ComputeFingerprint.
  * @returns {boolean} True when both are non-empty and equal.
