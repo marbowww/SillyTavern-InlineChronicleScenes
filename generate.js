@@ -1,4 +1,4 @@
-// SillyTavern - Inline Summary Extension - Summary Generation
+// SillyTavern - Inline Chronicle Scenes Extension - Scene Generation
 
 // =========================
 // Constants
@@ -44,7 +44,7 @@ import
 
 import
 {
-	GetILSInstance,
+	GetICSInstance,
 	GetContextSize,
 	GetMessageByIndex,
 	SafeJsonStringify,
@@ -54,17 +54,17 @@ import
 // Summary Generation Main
 // =========================
 
-export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMessages, stContext, ilsSettings)
+export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMessages, stContext, icsSettings)
 {
-	const ilsInstance = GetILSInstance();
+	const icsInstance = GetICSInstance();
 
 	let [ctxOk, ctxSize, resSize] = GetContextSize(stContext);
 
 	if (!ctxOk)
 		return { promptOk: false, promptText: "", promptError: "Could not get context size." };
 
-	if (ilsSettings.tokenLimit > 0)
-		resSize = ilsSettings.tokenLimit;
+	if (icsSettings.tokenLimit > 0)
+		resSize = icsSettings.tokenLimit;
 
 	const maxPromptSize = ctxSize - resSize;
 	let remainingSize = maxPromptSize;
@@ -73,21 +73,21 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 
 	// Add Main Prompt
 	const mainPromptMsg = {
-		content: ilsSettings.startPrompt + "\n" + ilsSettings.historicalContextStartMarker,
+		content: icsSettings.startPrompt + "\n" + icsSettings.historicalContextStartMarker,
 		role: "user" };
 	const startPromptTokenCount = await stContext.getTokenCountAsync(mainPromptMsg.content);
 	remainingSize -= startPromptTokenCount;
 
 	// Setup Mid-Prompt
 	const midPromptMsg = {
-		content: ilsSettings.historicalContextEndMarker + "\n" + ((ilsSettings.midPrompt !== "") ? "\n" + ilsSettings.midPrompt : "") + "\n" + ilsSettings.summariseStartMarker,
+		content: icsSettings.historicalContextEndMarker + "\n" + ((icsSettings.midPrompt !== "") ? "\n" + icsSettings.midPrompt : "") + "\n" + icsSettings.summariseStartMarker,
 		role: "user" };
 	const midPromptToekenCount = await stContext.getTokenCountAsync(midPromptMsg.content);
 	remainingSize -= midPromptToekenCount;
 
 	// Setup End-Prompt
 	const endPromptMsg = {
-		content: ilsSettings.summariseEndMarker + ((ilsSettings.endPrompt !== "") ? "\n" + ilsSettings.endPrompt : ""),
+		content: icsSettings.summariseEndMarker + ((icsSettings.endPrompt !== "") ? "\n" + icsSettings.endPrompt : ""),
 		role: "user" };
 	const endPromptTokenCount = await stContext.getTokenCountAsync(endPromptMsg.content);
 	remainingSize -= endPromptTokenCount
@@ -116,7 +116,7 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 		if (!msg.is_system)
 		{
 			let msgText = msg.mes.trim();
-			if (ilsInstance.regexEnabled && ilsSettings.regexPreGenerate)
+			if (icsInstance.regexEnabled && icsSettings.regexPreGenerate)
 			{
 				msgText = getRegexedString(msgText,
 					msg.is_user ? regex_placement.USER_INPUT : regex_placement.AI_OUTPUT,
@@ -152,9 +152,9 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 
 	let historicContex = "";
 	let histContextStart = 0;
-	if (ilsSettings.historicalContexDepth >= 0)
+	if (icsSettings.historicalContexDepth >= 0)
 	{
-		histContextStart = msgIndex - ilsSettings.historicalContexDepth;
+		histContextStart = msgIndex - icsSettings.historicalContexDepth;
 		if (histContextStart < 0)
 			histContextStart = 0;
 	}
@@ -168,7 +168,7 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 		{
 			let msgText = msg.mes.trim();
 			const localDepth = originalMessages.length + numMsgAfterSummary + (msgIndex - 1 - i);
-			if (ilsInstance.regexEnabled && ilsSettings.regexPreGenerate)
+			if (icsInstance.regexEnabled && icsSettings.regexPreGenerate)
 			{
 				msgText = getRegexedString(msgText,
 					msg.is_user ? regex_placement.USER_INPUT : regex_placement.AI_OUTPUT,
@@ -198,7 +198,7 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 	let summaryPromptMessages = [mainPromptMsg, ...historicalMsg, midPromptMsg, ...summariseMsg, endPromptMsg];
 
 	// Finalize
-	if (!ilsSettings.useMultiMessage)
+	if (!icsSettings.useMultiMessage)
 	{
 		const singleStr = summaryPromptMessages.map(msg => msg.content).join("\n");
 		summaryPromptMessages = [{
@@ -211,7 +211,7 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, originalMe
 
 export async function StartGenerate(stContext, promptMsg, responseTokenLimit = 0)
 {
-	const ilsInstance = GetILSInstance();
+	const icsInstance = GetICSInstance();
 	let queryFuture = null;
 	let isOk = true;
 	let errText = "";
@@ -281,7 +281,7 @@ export async function StartGenerate(stContext, promptMsg, responseTokenLimit = 0
 	}
 	catch (e)
 	{
-		console.error("[ILS] Failed to get response from LLM.\n" + e);
+		console.error("[ICS] Failed to get response from LLM.\n" + e);
 		isOk = false;
 	}
 
@@ -319,7 +319,7 @@ export async function FinishGenerate(stContext, genStart)
 	}
 	catch (e)
 	{
-		console.error("[ILS] Failed to get response from LLM");
+		console.error("[ICS] Failed to get response from LLM");
 		responseText = "[Failed to get a response]\nThis can happen if Token limit is too low and reasoning uses up all of it.\nCheck console output for full error message.\nException:\n" + e;
 		if (useNewGenerate)
 			responseText += "\nRaw Response:\n" + SafeJsonStringify(response);

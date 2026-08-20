@@ -1,4 +1,4 @@
-// SillyTavern - Inline Summary Extension - Settings
+// SillyTavern - Inline Chronicle Scenes Extension - Settings
 
 // =========================
 // Constants
@@ -37,7 +37,7 @@ import
 {
 	kExtensionName,
 	kDefaultsFile,
-	GetILSInstance,
+	GetICSInstance,
 	ShowError,
 	ShowWarning,
 	Debounce
@@ -138,83 +138,83 @@ export function OnSettingChanged(event)
 
 	switch (id)
 	{
-		case "ils_setting_sp_combo":
+		case "ics_setting_sp_combo":
 			SwapProfile(val);
 			break;
-		case "ils_setting_hist_ctx_depth":
+		case "ics_setting_hist_ctx_depth":
 			{
 				const parsed = parseInt(val, 10);
 				gSettings.historicalContexDepth = Number.isNaN(parsed) ? -1 : parsed;
 			}
 			break;
-		case "ils_setting_token_limit":
+		case "ics_setting_token_limit":
 			{
 				const parsed = parseInt(val, 10);
 				gSettings.tokenLimit = Number.isNaN(parsed) ? 0 : parsed;
 			}
 			break;
-		case "ils_setting_hist_ctx_start":
+		case "ics_setting_hist_ctx_start":
 			gSettings.historicalContextStartMarker = val;
 			break;
-		case "ils_setting_hist_ctx_end":
+		case "ics_setting_hist_ctx_end":
 			gSettings.historicalContextEndMarker = val;
 			break;
-		case "ils_setting_summ_cont_start":
+		case "ics_setting_summ_cont_start":
 			gSettings.summariseStartMarker = val;
 			break;
-		case "ils_setting_summ_cont_end":
+		case "ics_setting_summ_cont_end":
 			gSettings.summariseEndMarker = val;
 			break;
-		case "ils_setting_prompt_main":
+		case "ics_setting_prompt_main":
 			gSettings.startPrompt = val;
 			break;
-		case "ils_setting_prompt_mid":
+		case "ics_setting_prompt_mid":
 			gSettings.midPrompt = val;
 			break;
-		case "ils_setting_prompt_end":
+		case "ics_setting_prompt_end":
 			gSettings.endPrompt = val;
 			break;
-		case "ils_setting_use_different_profile":
+		case "ics_setting_use_different_profile":
 			gSettings.useDifferentProfile = event.target.checked;
 			break;
-		case "ils_setting_connection_profile":
+		case "ics_setting_connection_profile":
 			gSettings.profileName = val;
 			break;
-		case "ils_setting_use_specified_api_preset":
+		case "ics_setting_use_specified_api_preset":
 			gSettings.useDifferentApiPreset = event.target.checked;
 			break;
-		case "ils_setting_chat_completion_preset":
+		case "ics_setting_chat_completion_preset":
 			{
 				const apiMode = stContext.mainApi?.toLowerCase();
 				gSettings.apiPresets ??= {};
 				gSettings.apiPresets[apiMode] = val;
 			}
 			break;
-		case "ils_setting_auto_scroll":
+		case "ics_setting_auto_scroll":
 			gSettings.autoScroll = event.target.checked;
 			break;
-		case "ils_setting_enable_regex_pre_generate":
+		case "ics_setting_enable_regex_pre_generate":
 			gSettings.regexPreGenerate = event.target.checked;
 			break;
-		case "ils_setting_enable_regex_post_generate":
+		case "ics_setting_enable_regex_post_generate":
 			gSettings.regexPostGenerate = event.target.checked;
 			break;
-		case "ils_setting_enable_multi_msg_prompt":
+		case "ics_setting_enable_multi_msg_prompt":
 			gSettings.useMultiMessage = event.target.checked;
 			break;
-		case "ils_setting_smr_name_mode_user":
-		case "ils_setting_smr_name_mode_char":
-		case "ils_setting_smr_name_mode_custom":
+		case "ics_setting_smr_name_mode_user":
+		case "ics_setting_smr_name_mode_char":
+		case "ics_setting_smr_name_mode_custom":
 			{
-				const selected = document.querySelector('input[name="ils_setting_radio_smr_name"]:checked');
+				const selected = document.querySelector('input[name="ics_setting_radio_smr_name"]:checked');
 				if (selected)
 					gSettings.summaryNameMode = selected.value;
 			}
 			break;
-		case "ils_setting_smr_name_custom_val":
+		case "ics_setting_smr_name_custom_val":
 			gSettings.summaryName = val;
 			break;
-		case "ils_setting_do_legacy_recovery":
+		case "ics_setting_do_legacy_recovery":
 			gSettings.doLegacyRecovery = event.target.checked;
 			break;
 		default:
@@ -364,37 +364,37 @@ export async function OnSettingSpResetToDefault()
 
 async function OnSettingSpImportClick()
 {
-	$('#ils_setting_sp_import_file').trigger('click');
+	$('#ics_setting_sp_import_file').trigger('click');
 }
 
 export async function UpdateSettingsUI()
 {
 	const stContext = SillyTavern.getContext();
-	const ilsInstance = GetILSInstance();
+	const icsInstance = GetICSInstance();
 
-	$("#ils_setting_hist_ctx_depth").val(gSettings.historicalContexDepth);
-	$("#ils_setting_hist_ctx_start").val(gSettings.historicalContextStartMarker);
-	$("#ils_setting_hist_ctx_end").val(gSettings.historicalContextEndMarker);
-	$("#ils_setting_summ_cont_start").val(gSettings.summariseStartMarker);
-	$("#ils_setting_summ_cont_end").val(gSettings.summariseEndMarker);
-	$("#ils_setting_prompt_main").val(gSettings.startPrompt);
-	$("#ils_setting_prompt_mid").val(gSettings.midPrompt);
-	$("#ils_setting_prompt_end").val(gSettings.endPrompt);
-	$("#ils_setting_token_limit").val(gSettings.tokenLimit);
-	$("#ils_setting_smr_name_custom_val").val(gSettings.summaryName);
-	$("#ils_setting_auto_scroll").prop("checked", gSettings.autoScroll);
-	$("#ils_setting_enable_regex_pre_generate").prop("checked", gSettings.regexPreGenerate);
-	$("#ils_setting_enable_regex_post_generate").prop("checked", gSettings.regexPostGenerate);
-	$("#ils_setting_enable_multi_msg_prompt").prop("checked", gSettings.useMultiMessage);
-	$("#ils_setting_use_different_profile").prop("checked", gSettings.useDifferentProfile);
-	$("#ils_setting_use_specified_api_preset").prop("checked", gSettings.useDifferentApiPreset);
-	$("#ils_setting_do_legacy_recovery").prop("checked", gSettings.doLegacyRecovery);
+	$("#ics_setting_hist_ctx_depth").val(gSettings.historicalContexDepth);
+	$("#ics_setting_hist_ctx_start").val(gSettings.historicalContextStartMarker);
+	$("#ics_setting_hist_ctx_end").val(gSettings.historicalContextEndMarker);
+	$("#ics_setting_summ_cont_start").val(gSettings.summariseStartMarker);
+	$("#ics_setting_summ_cont_end").val(gSettings.summariseEndMarker);
+	$("#ics_setting_prompt_main").val(gSettings.startPrompt);
+	$("#ics_setting_prompt_mid").val(gSettings.midPrompt);
+	$("#ics_setting_prompt_end").val(gSettings.endPrompt);
+	$("#ics_setting_token_limit").val(gSettings.tokenLimit);
+	$("#ics_setting_smr_name_custom_val").val(gSettings.summaryName);
+	$("#ics_setting_auto_scroll").prop("checked", gSettings.autoScroll);
+	$("#ics_setting_enable_regex_pre_generate").prop("checked", gSettings.regexPreGenerate);
+	$("#ics_setting_enable_regex_post_generate").prop("checked", gSettings.regexPostGenerate);
+	$("#ics_setting_enable_multi_msg_prompt").prop("checked", gSettings.useMultiMessage);
+	$("#ics_setting_use_different_profile").prop("checked", gSettings.useDifferentProfile);
+	$("#ics_setting_use_specified_api_preset").prop("checked", gSettings.useDifferentApiPreset);
+	$("#ics_setting_do_legacy_recovery").prop("checked", gSettings.doLegacyRecovery);
 
-	const radio = document.querySelector(`input[name="ils_setting_radio_smr_name"][value="${gSettings.summaryNameMode}"]`);
+	const radio = document.querySelector(`input[name="ics_setting_radio_smr_name"][value="${gSettings.summaryNameMode}"]`);
 	if (radio)
 		radio.checked = true;
 
-	const spDropdown = $("#ils_setting_sp_combo");
+	const spDropdown = $("#ics_setting_sp_combo");
 	if (spDropdown && spDropdown.length)
 	{
 		spDropdown.empty();
@@ -415,30 +415,30 @@ export async function UpdateSettingsUI()
 	const regexRes = await stContext.executeSlashCommandsWithOptions("/extension-state regex");
 	if (regexRes.pipe != "true")
 	{
-		$("#ils_setting_enable_regex_pre_generate").prop("disabled", true);
-		$("#ils_setting_enable_regex_post_generate").prop("disabled", true);
-		ilsInstance.regexEnabled = false;
+		$("#ics_setting_enable_regex_pre_generate").prop("disabled", true);
+		$("#ics_setting_enable_regex_post_generate").prop("disabled", true);
+		icsInstance.regexEnabled = false;
 	}
 	else
 	{
-		ilsInstance.regexEnabled = true;
+		icsInstance.regexEnabled = true;
 	}
 
 	// Do Connection Profile stuff last so we can early return on errors
 	const connectionManagerRes = await stContext.executeSlashCommandsWithOptions("/extension-state connection-manager");
 	if (connectionManagerRes.pipe != "true")
 	{
-		$("#ils_setting_use_different_profile").prop("disabled", true);
-		$("#ils_setting_use_specified_api_preset").prop("disabled", true);
-		$("#ils_setting_connection_profile").prop("disabled", true);
-		$("#ils_setting_chat_completion_preset").prop("disabled", true);
+		$("#ics_setting_use_different_profile").prop("disabled", true);
+		$("#ics_setting_use_specified_api_preset").prop("disabled", true);
+		$("#ics_setting_connection_profile").prop("disabled", true);
+		$("#ics_setting_chat_completion_preset").prop("disabled", true);
 
-		ilsInstance.connProfEnabled = false;
+		icsInstance.connProfEnabled = false;
 		return;
 	}
 	else
 	{
-		ilsInstance.connProfEnabled = true;
+		icsInstance.connProfEnabled = true;
 	}
 
 	let profileListRes = null;
@@ -460,7 +460,7 @@ export async function UpdateSettingsUI()
 
 	try
 	{
-		const profileDropdown = $("#ils_setting_connection_profile");
+		const profileDropdown = $("#ics_setting_connection_profile");
 		if (profileDropdown && profileDropdown.length)
 		{
 			profileDropdown.empty();
@@ -483,7 +483,7 @@ export async function UpdateSettingsUI()
 				if (gSettings.useDifferentProfile)
 				{
 					gSettings.useDifferentProfile = false;
-					$("#ils_setting_use_different_profile").prop("checked", gSettings.useDifferentProfile);
+					$("#ics_setting_use_different_profile").prop("checked", gSettings.useDifferentProfile);
 					profileDropdown.val("<None>");
 					stContext.saveSettingsDebounced();
 					ShowWarning("Selected Connection Profile: '" + gSettings.profileName + "' not found.\nUsing different profile has been disabled and reverted to <None>.");
@@ -501,7 +501,7 @@ export async function UpdateSettingsUI()
 
 	try
 	{
-		const presetDropdown = $("#ils_setting_chat_completion_preset");
+		const presetDropdown = $("#ics_setting_chat_completion_preset");
 		if (presetDropdown && presetDropdown.length)
 		{
 			presetDropdown.empty();
@@ -543,7 +543,7 @@ export async function UpdateSettingsUI()
 				if (gSettings.useDifferentApiPreset)
 				{
 					gSettings.useDifferentApiPreset = false;
-					$("#ils_setting_use_specified_api_preset").prop("checked", gSettings.useDifferentApiPreset);
+					$("#ics_setting_use_specified_api_preset").prop("checked", gSettings.useDifferentApiPreset);
 					stContext.saveSettingsDebounced();
 					ShowWarning("Selected API Preset (" + apiMode + "): '" + presetName + "' not found.\nUsing different preset has been disabled.");
 				}
@@ -559,34 +559,34 @@ export async function UpdateSettingsUI()
 export function SetupOnSettingChangeEvents()
 {
 	// Setup setting change handlers
-	$("#ils_setting_sp_combo").on("input", OnSettingChanged);
-	$("#ils_setting_hist_ctx_depth").on("input", OnSettingChanged);
-	$("#ils_setting_hist_ctx_start").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_hist_ctx_end").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_summ_cont_start").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_summ_cont_end").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_prompt_main").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_prompt_mid").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_prompt_end").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_smr_name_custom_val").on("input", Debounce(OnSettingChanged, 500));
-	$("#ils_setting_token_limit").on("input", OnSettingChanged);
-	$("#ils_setting_use_different_profile").on("change", OnSettingChanged);
-	$("#ils_setting_connection_profile").on("input", OnSettingChanged);
-	$("#ils_setting_use_specified_api_preset").on("change", OnSettingChanged);
-	$("#ils_setting_chat_completion_preset").on("input", OnSettingChanged);
-	$("#ils_setting_smr_name_mode_user").on("change", OnSettingChanged);
-	$("#ils_setting_smr_name_mode_char").on("change", OnSettingChanged);
-	$("#ils_setting_smr_name_mode_custom").on("change", OnSettingChanged);
-	$("#ils_setting_auto_scroll").on("change", OnSettingChanged);
-	$("#ils_setting_enable_regex_pre_generate").on("change", OnSettingChanged);
-	$("#ils_setting_enable_regex_post_generate").on("change", OnSettingChanged);
-	$("#ils_setting_enable_multi_msg_prompt").on("change", OnSettingChanged);
+	$("#ics_setting_sp_combo").on("input", OnSettingChanged);
+	$("#ics_setting_hist_ctx_depth").on("input", OnSettingChanged);
+	$("#ics_setting_hist_ctx_start").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_hist_ctx_end").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_summ_cont_start").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_summ_cont_end").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_prompt_main").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_prompt_mid").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_prompt_end").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_smr_name_custom_val").on("input", Debounce(OnSettingChanged, 500));
+	$("#ics_setting_token_limit").on("input", OnSettingChanged);
+	$("#ics_setting_use_different_profile").on("change", OnSettingChanged);
+	$("#ics_setting_connection_profile").on("input", OnSettingChanged);
+	$("#ics_setting_use_specified_api_preset").on("change", OnSettingChanged);
+	$("#ics_setting_chat_completion_preset").on("input", OnSettingChanged);
+	$("#ics_setting_smr_name_mode_user").on("change", OnSettingChanged);
+	$("#ics_setting_smr_name_mode_char").on("change", OnSettingChanged);
+	$("#ics_setting_smr_name_mode_custom").on("change", OnSettingChanged);
+	$("#ics_setting_auto_scroll").on("change", OnSettingChanged);
+	$("#ics_setting_enable_regex_pre_generate").on("change", OnSettingChanged);
+	$("#ics_setting_enable_regex_post_generate").on("change", OnSettingChanged);
+	$("#ics_setting_enable_multi_msg_prompt").on("change", OnSettingChanged);
 
-	$("#ils_setting_sp_new").on("click", OnSettingSpNew);
-	$("#ils_setting_sp_delete").on("click", OnSettingSpDelete);
-	$("#ils_setting_sp_import").on("click", OnSettingSpImportClick);
-	$("#ils_setting_sp_export").on("click", OnSettingSpExport);
-	$("#ils_setting_sp_reset_default").on("click", OnSettingSpResetToDefault);
+	$("#ics_setting_sp_new").on("click", OnSettingSpNew);
+	$("#ics_setting_sp_delete").on("click", OnSettingSpDelete);
+	$("#ics_setting_sp_import").on("click", OnSettingSpImportClick);
+	$("#ics_setting_sp_export").on("click", OnSettingSpExport);
+	$("#ics_setting_sp_reset_default").on("click", OnSettingSpResetToDefault);
 
-	$("#ils_setting_sp_import_file").on("change", OnSettingSpImportFile);
+	$("#ics_setting_sp_import_file").on("change", OnSettingSpImportFile);
 }

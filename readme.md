@@ -1,4 +1,4 @@
-# Inline Summary — a SillyTavern Extension
+# Inline Chronicle Scenes — a SillyTavern Extension (fork of Inline Summary)
 
 ## AI Disclaimer
 The code for this extension was AI-generated, then manually edited and refactored so the final result is around 60% AI.<br>
@@ -25,26 +25,26 @@ The **Restore Original and Delete Summary** button will detele the summary and r
 The **Re-Summarise (AI)** will regenerate a new summary using the stored original messages.
 
 #### Slash Commands
-`/ils-summarise manual=[true|false] x y` is avalable to generate a summary.<br>
+`/ics-summarise manual=[true|false] x y` is avalable to generate a summary.<br>
 Usage: `x` and `y` are start and stop message indices, when `manual` is set to `true` inserts an placeholder summary message instead of using an AI (Same as the **Manual Summary** button).<br>
 ##### Examples:
-* `/ils-summarise 1 10` - summarise messages 1 through 10 inclusive using AI.
-* `/ils-summarise manual=true 1 10` - add a placeholder summary for messages 1 through 10.
+* `/ics-summarise 1 10` - summarise messages 1 through 10 inclusive using AI.
+* `/ics-summarise manual=true 1 10` - add a placeholder summary for messages 1 through 10.
 
-`/ils-restore x` is avalable to restore original messages. Restoration happens in reverse oder - newest summary first.<br>
+`/ics-restore x` is avalable to restore original messages. Restoration happens in reverse oder - newest summary first.<br>
 Usage: `x` specifies how many summaries to restore.<br>
 ##### Examples:
-* `/ils-restore 5` - restores original messages from 5 latest summaries.
+* `/ics-restore 5` - restores original messages from 5 latest summaries.
 
 ## Extension Events
-Inline Summary emits several events through SillyTavern's event system so other extensions or scripts can react to the summary workflow.
+Inline Chronicle Scenes emits several events through SillyTavern's event system so other extensions or scripts can react to the summary workflow.
 
-- `ILS_StartMsgSelected` - emitted when the summary start message is selected. Payload: `{ msgIndex }`
-- `ILS_EndMsgSelected` - emitted when the summary end message is selected. Payload: `{ msgIndex }`
-- `ILS_SelectionCleared` - emitted when the current selection is cleared. Payload: `{}`
-- `ILS_SummaryAdded` - emitted after a summary is created or regenerated. Payload: `{ msgIndex, originalMessages, isManual, isRegenerate }`
-- `ILS_RestoreOriginalsBegin` - emitted just before the original messages are restored. Payload: `{ msgIndex }`
-- `ILS_RestoreOriginalsEnd` - emitted after the restore operation completes. Payload: `{ msgIndex }`
+- `ICS_StartMsgSelected` - emitted when the summary start message is selected. Payload: `{ msgIndex }`
+- `ICS_EndMsgSelected` - emitted when the summary end message is selected. Payload: `{ msgIndex }`
+- `ICS_SelectionCleared` - emitted when the current selection is cleared. Payload: `{}`
+- `ICS_SummaryAdded` - emitted after a summary is created or regenerated. Payload: `{ msgIndex, originalMessages, isManual, isRegenerate }`
+- `ICS_RestoreOriginalsBegin` - emitted just before the original messages are restored. Payload: `{ msgIndex }`
+- `ICS_RestoreOriginalsEnd` - emitted after the restore operation completes. Payload: `{ msgIndex }`
 
 ## How does it work?
 When a range is selected, the extension creates a new empty summary message and inserts it into the chat.<br>
@@ -79,7 +79,6 @@ Settings in the Extension settings menu:
 | Enable Multi Message Prompt | Uses multiple messages for the summary generation prompt. Otherwise all prompt text is merged into one user message. |
 | Summary message sender name | Summary messages can have custom sender name, it can either be: User, Character or Custom. If your preset includes name prefixes, using a custom name might hint LLM that specific message is a summary |
 | Restore legacy summary messages | Restores legacy summaries that were generated using Inline Summary versions before v1.2. This may slow down loading older chats and can be disabled once you've recovered all your older chats. |
-
 ## FAQ
 
 _**Can I edit the summary?**_<br>

@@ -1,5 +1,16 @@
 # Full Changelog
 
+#### v0.1.0
+Fork of Inline Summary v1.2.2 as Inline Chronicle Scenes.
+Renamed all public identifiers to the Chronicle namespace to avoid conflicts with the original extension when both are installed:
+- Extension name and settings key: `InlineSummary` → `InlineChronicleScenes`
+- Settings panel ids/classes: `ils_*` → `ics_*`
+- CSS classes: `ils_*` → `ics_*`
+- Extension events: `ILS_*` → `ICS_*`
+- Slash commands: `/ils-*` → `/ics-*`
+- Chat metadata selection key: `ils_selection` → `ics_selection`
+- Console/toast prefixes: `[ILS]` → `[ICS]`
+
 #### v1.2.2
 Added event hooks for selection, summary creation, and restore actions so other extensions can respond to the summary workflow.
 
@@ -57,7 +68,7 @@ Fixed messages marked as hidden included in summary prompts.
 
 #### v1.0.11
 Fixed `Original Messages` not appearing on chat messages when after they were hidden by the visible message limit.<br>
-Added `/ils-summarise` command. Usage: `/ils-summarise x y` or `/ils-summarise manual=[true|false] x y` where x and y are start and stop message indices; `manual` mode inserts an placeholder summary message instead of using an AI.<br>
+Added `/ics-summarise` command. Usage: `/ics-summarise x y` or `/ics-summarise manual=[true|false] x y` where x and y are start and stop message indices; `manual` mode inserts an placeholder summary message instead of using an AI.<br>
 Changed error messages to use toast popups.
 
 #### v1.0.10

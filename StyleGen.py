@@ -11,7 +11,7 @@ def transform_selector(selector_text, class_names):
 	"""
 	Takes a selector string (possibly comma-separated),
 	finds selectors containing any class in class_names,
-	and makes a copy with 'ils_' prefix.
+	and makes a copy with 'ics_' prefix.
 	"""
 	selectors = [s.strip() for s in selector_text.split(",")]
 	new_selectors = []
@@ -21,7 +21,7 @@ def transform_selector(selector_text, class_names):
 			# Match exact class name using word boundary \b
 			pattern = rf"(?<![-\w])\.{cls}(?![-\w])"
 			if re.search(pattern, sel):
-				new_sel = re.sub(pattern, f".ils_{cls}", sel)
+				new_sel = re.sub(pattern, f".ics_{cls}", sel)
 				new_selectors.append(new_sel)
 				break  # Avoid duplicating the same selector for multiple classes
 
@@ -67,7 +67,7 @@ def extract_rules_with_classes(input_path, output_path, class_names):
 
 if __name__ == "__main__":
 	input_css = "../../../../style.css"
-	output_css = "ils_styles.css"
+	output_css = "ics_styles.css"
 
 	extract_rules_with_classes(input_css, output_css, CLASS_NAMES)
 	print(f"Generated {output_css} from {input_css}")

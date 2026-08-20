@@ -1,18 +1,18 @@
-// SillyTavern - Inline Summary Extension - Common
+// SillyTavern - Inline Chronicle Scenes Extension - Common
 
 // =========================
 // Constants
 // =========================
 
-export const kExtensionName = "InlineSummary";
+export const kExtensionName = "InlineChronicleScenes";
 export const kExtensionFolderPath = `scripts/extensions/third-party/${kExtensionName}`;
 export const kSettingsFile = `${kExtensionFolderPath}/settings.html`;
 export const kDefaultsFile = `${kExtensionFolderPath}/defaults.json`;
-export const kExtraDataKey = "ILS_Data";
+export const kExtraDataKey = "ICS_Data";
 export const kOriginalMessagesKey = "OriginalMessages";
 export const kMessageEstimatedTokenCountKey = "EstimatedTokens";
 
-const kILSGlobalKey = Symbol.for("InlineSummary.ILS");
+const kICSGlobalKey = Symbol.for("InlineChronicleScenes.ICS");
 
 // =========================
 // Includes/API/Globals
@@ -24,20 +24,20 @@ import { amount_gen } from "../../../../script.js";
 // Globals
 // =========================
 
-export function GetILSInstance()
+export function GetICSInstance()
 {
 	const g = globalThis;
 
-	if (!g[kILSGlobalKey])
-		g[kILSGlobalKey] = {};
+	if (!g[kICSGlobalKey])
+		g[kICSGlobalKey] = {};
 
-	return g[kILSGlobalKey];
+	return g[kICSGlobalKey];
 }
 
 export function IsOperationLockEngaged()
 {
-	const ilsInstance = GetILSInstance()
-	if (ilsInstance.operationLock)
+	const icsInstance = GetICSInstance()
+	if (icsInstance.operationLock)
 		return true;
 
 	return false;
@@ -49,7 +49,7 @@ export function IsOperationLockEngaged()
 
 export function ShowError(text, exception)
 {
-	let errText = "[ILS] " + text;
+	let errText = "[ICS] " + text;
 	if (exception)
 		errText += "\nError Info:\n" + exception;
 	console.error(errText);
@@ -58,7 +58,7 @@ export function ShowError(text, exception)
 
 export function ShowWarning(text, exception)
 {
-	let errText = "[ILS] " + text;
+	let errText = "[ICS] " + text;
 	if (exception)
 		errText += "\nWarning Info:\n" + exception;
 	console.warn(errText);

@@ -1,98 +1,98 @@
-<div class="inline-summary-settings">
+<div class="inline-chronicle-settings">
 	<div class="inline-drawer">
 		<div class="inline-drawer-toggle inline-drawer-header">
-			<b>Inline Summary</b>
+			<b>Inline Chronicle Scenes</b>
 			<div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
 		</div>
 		<div class="inline-drawer-content">
 			<div class="setting-row">
 				<label>Setting Presets</label>
 				<div class="flex-container flexhnarrow">
-					<select id="ils_setting_sp_combo" class="flex1 text_pole">
+					<select id="ics_setting_sp_combo" class="flex1 text_pole">
 						<option value="Default">Default</option>
 					</select>
-					<div id="ils_setting_sp_new" class="menu_button menu_button_icon interactable" title="New" tabindex="0" role="button">
+					<div id="ics_setting_sp_new" class="menu_button menu_button_icon interactable" title="New" tabindex="0" role="button">
 						<i class="fa-solid fa-plus"></i>
 					</div>
-					<div id="ils_setting_sp_delete" class="menu_button menu_button_icon interactable" title="Delete" tabindex="0" role="button">
+					<div id="ics_setting_sp_delete" class="menu_button menu_button_icon interactable" title="Delete" tabindex="0" role="button">
 						<i class="fa-solid fa-trash-can"></i>
 					</div>
-					<div id="ils_setting_sp_import" class="menu_button menu_button_icon interactable" title="Import" tabindex="0" role="button">
+					<div id="ics_setting_sp_import" class="menu_button menu_button_icon interactable" title="Import" tabindex="0" role="button">
 						<i class="fa-solid fa-file-import"></i>
 					</div>
-					<div id="ils_setting_sp_export" class="menu_button menu_button_icon interactable" title="Export" tabindex="0" role="button">
+					<div id="ics_setting_sp_export" class="menu_button menu_button_icon interactable" title="Export" tabindex="0" role="button">
 						<i class="fa-solid fa-file-export"></i>
 					</div>
-					<div id="ils_setting_sp_reset_default" class="menu_button menu_button_icon interactable" title="Reset to Default" tabindex="0" role="button">
+					<div id="ics_setting_sp_reset_default" class="menu_button menu_button_icon interactable" title="Reset to Default" tabindex="0" role="button">
 						<i class="fa-solid fa-arrow-rotate-left"></i>
 					</div>
-					<input id="ils_setting_sp_import_file" type="file" accept=".json" style="display:none">
+					<input id="ics_setting_sp_import_file" type="file" accept=".json" style="display:none">
 				</div>
 			</div>
 			<hr style="margin: 5px 0;">
 			<div class="setting-row">
 				<label>Summary Prompt Start</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_prompt_main" rows="5"
+				<textarea class="text_pole textarea_compact" id="ics_setting_prompt_main" rows="5"
 					title="Main Summary Prompt"></textarea>
 				<label>Historical Context Size (-1 for full)</label>
-				<input class="neo-range-input" type="number" id="ils_setting_hist_ctx_depth" min="-1" max="9999999999"
+				<input class="neo-range-input" type="number" id="ics_setting_hist_ctx_depth" min="-1" max="9999999999"
 					step="1" value="-1">
 				<label>Historical Context Start Marker</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_hist_ctx_start" rows="1"
+				<textarea class="text_pole textarea_compact" id="ics_setting_hist_ctx_start" rows="1"
 					title="A marker inserted around historical context"></textarea>
 				<label>Historical Context End Marker</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_hist_ctx_end" rows="1"
+				<textarea class="text_pole textarea_compact" id="ics_setting_hist_ctx_end" rows="1"
 					title="A marker inserted around historical context"></textarea>
 				<label>Summary Prompt Middle</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_prompt_mid" rows="5"
+				<textarea class="text_pole textarea_compact" id="ics_setting_prompt_mid" rows="5"
 					title="Middle Summary Prompt Segment, inserted after the historical context and before content to be summarised"></textarea>
 				<label>Content Start Marker</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_summ_cont_start" rows="1"
+				<textarea class="text_pole textarea_compact" id="ics_setting_summ_cont_start" rows="1"
 					title="A marker inserted around content to be summarised"></textarea>
 				<label>Content End Marker</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_summ_cont_end" rows="1"
+				<textarea class="text_pole textarea_compact" id="ics_setting_summ_cont_end" rows="1"
 					title="A marker inserted around content to be summarised"></textarea>
 				<label>Summary Prompt End</label>
-				<textarea class="text_pole textarea_compact" id="ils_setting_prompt_end" rows="5"
+				<textarea class="text_pole textarea_compact" id="ics_setting_prompt_end" rows="5"
 					title="End Summary Prompt, inserted at the end of the prompt"></textarea>
 				<label>Response Token Limit (0 for Use Global)</label>
-				<input class="neo-range-input" type="number" id="ils_setting_token_limit" min="0" max="9999999999"
+				<input class="neo-range-input" type="number" id="ics_setting_token_limit" min="0" max="9999999999"
 					step="1" value="0">
 			</div>
 			<hr style="margin: 5px 0;">
 			<div class="setting-row">
 				<label class="checkbox_label" title="Use specified Connection Profile">
-					<input type="checkbox" id="ils_setting_use_different_profile">
+					<input type="checkbox" id="ics_setting_use_different_profile">
 					<span>Use specified Connection Profile:</span>
 				</label>
-				<select id="ils_setting_connection_profile" class="flex1 text_pole">
+				<select id="ics_setting_connection_profile" class="flex1 text_pole">
 					<option value="&lt;None&gt;">&lt;None&gt;</option>
 				</select>
 			</div>
 			<div class="setting-row">
 				<label class="checkbox_label" title="Use specified Chat Completion Preset">
-					<input type="checkbox" id="ils_setting_use_specified_api_preset">
+					<input type="checkbox" id="ics_setting_use_specified_api_preset">
 					<span>Use specified API Preset:</span>
 				</label>
-				<select id="ils_setting_chat_completion_preset" class="flex1 text_pole">
+				<select id="ics_setting_chat_completion_preset" class="flex1 text_pole">
 				</select>
 			</div>
 			<hr style="margin: 5px 0;">
 			<div class="setting-row">
 				<label class="checkbox_label" title="Auto scroll chat to summarised message">
-					<input type="checkbox" id="ils_setting_auto_scroll">
+					<input type="checkbox" id="ics_setting_auto_scroll">
 					<span>Auto Scroll to summarised message</span>
 				</label>
 				<label class="checkbox_label" title="Enable Regex when summarising messages">
-					<input type="checkbox" id="ils_setting_enable_regex_pre_generate">
+					<input type="checkbox" id="ics_setting_enable_regex_pre_generate">
 					<span>Enable Regex when summarising messages</span>
 				</label>
 				<label class="checkbox_label" title="Enable Regex on final summary">
-					<input type="checkbox" id="ils_setting_enable_regex_post_generate">
+					<input type="checkbox" id="ics_setting_enable_regex_post_generate">
 					<span>Enable Regex on final summary</span>
 				</label>
 				<label class="checkbox_label" title="Enable Multi Message Prompt">
-					<input type="checkbox" id="ils_setting_enable_multi_msg_prompt">
+					<input type="checkbox" id="ics_setting_enable_multi_msg_prompt">
 					<span>Enable Multi Message Prompt</span>
 				</label>
 			</div>
@@ -100,24 +100,24 @@
 			<div class="setting-row">
 				<span>Summary message sender name:</span>
 				<label class="checkbox_label" title="User">
-					<input type="radio" id="ils_setting_smr_name_mode_user" name="ils_setting_radio_smr_name" value="user">
+					<input type="radio" id="ics_setting_smr_name_mode_user" name="ics_setting_radio_smr_name" value="user">
 					<span>User</span>
 				</label>
 				<label class="checkbox_label" title="Character">
-					<input type="radio" id="ils_setting_smr_name_mode_char" name="ils_setting_radio_smr_name" value="character">
+					<input type="radio" id="ics_setting_smr_name_mode_char" name="ics_setting_radio_smr_name" value="character">
 					<span>Character</span>
 				</label>
 				<label class="checkbox_label" title="Custom Value">
-					<input type="radio" id="ils_setting_smr_name_mode_custom" name="ils_setting_radio_smr_name" value="custom">
+					<input type="radio" id="ics_setting_smr_name_mode_custom" name="ics_setting_radio_smr_name" value="custom">
 					<span>Custom:</span>
-					<textarea class="text_pole textarea_compact" id="ils_setting_smr_name_custom_val" title="Custom name to use" rows="1"></textarea>
+					<textarea class="text_pole textarea_compact" id="ics_setting_smr_name_custom_val" title="Custom name to use" rows="1"></textarea>
 				</label>
 			</div>
 			<hr style="margin: 5px 0;">
 			<div class="setting-row">
 				<span>Misc Settings</span>
 				<label class="checkbox_label" title="Restore Legacy summary messages">
-					<input type="checkbox" id="ils_setting_do_legacy_recovery">
+					<input type="checkbox" id="ics_setting_do_legacy_recovery">
 					<span>Restore legacy summary messages. (Can be disabled if you've do not have chats with summaries generated before v1.2)</span>
 				</label>
 			</div>

@@ -1,4 +1,4 @@
-// SillyTavern - Inline Summary Extension
+// SillyTavern - Inline Chronicle Scenes Extension
 
 // =========================
 // Constants
@@ -42,7 +42,7 @@ import
 	ShowWarning,
 	Sleep,
 	SafeJsonStringify,
-	GetILSInstance,
+	GetICSInstance,
 	IsOperationLockEngaged,
 	GetMessageByIndex
 } from './common.js';
@@ -79,7 +79,7 @@ function GetDepthColourWithAlpha(depth, alpha)
 function MakeSpinner()
 {
 	const spinner = document.createElement("div");
-	spinner.className = "ils_loading_spinner";
+	spinner.className = "ics_loading_spinner";
 	spinner.innerHTML = '<i class="fa-solid fa-spinner"></i>';
 
 	return spinner;
@@ -108,14 +108,14 @@ async function SaveAndReloadChat(stContext, errorMsg = null)
 // =========================
 function GetSelection(stContext)
 {
-	if (!stContext.chatMetadata.ils_selection)
-		stContext.chatMetadata.ils_selection = { start: null, end: null };
-	return stContext.chatMetadata.ils_selection;
+	if (!stContext.chatMetadata.ics_selection)
+		stContext.chatMetadata.ics_selection = { start: null, end: null };
+	return stContext.chatMetadata.ics_selection;
 }
 
 function ClearSelection(stContext, refresh = true)
 {
-	stContext.chatMetadata.ils_selection = { start: null, end: null };
+	stContext.chatMetadata.ics_selection = { start: null, end: null };
 	if (refresh)
 		RefreshAllMessageButtons();
 }
@@ -228,13 +228,13 @@ async function BringIntoView(msgIndex)
 // Generation Functions
 // =========================
 
-async function SwapToSummaryProfile(stContext, ilsInstance)
+async function SwapToSummaryProfile(stContext, icsInstance)
 {
 	const apiMode = stContext.mainApi?.toLowerCase();
 	const presetName = gSettings?.apiPresets?.[apiMode] ?? "";
 
-	let useDifferentProfile = gSettings.useDifferentProfile && gSettings.profileName !== "" && gSettings.profileName !== "<None>" && ilsInstance.connProfEnabled;
-	let useDifferentApiPreset = gSettings.useDifferentApiPreset && presetName !== "" && ilsInstance.connProfEnabled;
+	let useDifferentProfile = gSettings.useDifferentProfile && gSettings.profileName !== "" && gSettings.profileName !== "<None>" && icsInstance.connProfEnabled;
+	let useDifferentApiPreset = gSettings.useDifferentApiPreset && presetName !== "" && icsInstance.connProfEnabled;
 
 	let success = true;
 
@@ -293,8 +293,8 @@ async function SwapBackFromSummaryProfile(stContext, profileSwap)
 
 async function PopulateSummaryMessage(stContext, summaryMsg, msgText, msgReasoning)
 {
-	const ilsInstance = GetILSInstance();
-	const runRegex = (ilsInstance.regexEnabled && gSettings.regexPostGenerate);
+	const icsInstance = GetICSInstance();
+	const runRegex = (icsInstance.regexEnabled && gSettings.regexPostGenerate);
 
 	if (msgText != null)
 		summaryMsg.mes = runRegex ? getRegexedString(msgText, regex_placement.AI_OUTPUT, { isPrompt: false, isEdit: true, depth: 0 }) : msgText;
@@ -315,20 +315,20 @@ async function GenerateSummaryAI()
 	if (!IsValidRangeSelection(selection))
 		return false;
 
-	const ilsInstance = GetILSInstance()
-	if (ilsInstance.operationLock)
+	const icsInstance = GetICSInstance()
+	if (icsInstance.operationLock)
 		return false;
 
-	ilsInstance.operationLock = true;
+	icsInstance.operationLock = true;
 	stContext.deactivateSendButtons();
 
 	// Swap Profile
-	const profileSwap = await SwapToSummaryProfile(stContext, ilsInstance);
+	const profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
 
 	if (!profileSwap.success)
 	{
 		stContext.activateSendButtons();
-		ilsInstance.operationLock = false;
+		icsInstance.operationLock = false;
 		return false;
 	}
 
@@ -340,7 +340,7 @@ async function GenerateSummaryAI()
 	{
 		ShowError("Failed to make summary prompt.\n" + promptError);
 		stContext.activateSendButtons();
-		ilsInstance.operationLock = false;
+		icsInstance.operationLock = false;
 		return false;
 	}
 
@@ -362,7 +362,7 @@ async function GenerateSummaryAI()
 		await SwapBackFromSummaryProfile(stContext, profileSwap);
 
 		stContext.activateSendButtons();
-		ilsInstance.operationLock = false;
+		icsInstance.operationLock = false;
 
 		return false;
 	}
@@ -391,7 +391,7 @@ async function GenerateSummaryAI()
 
 	await PopulateSummaryMessage(stContext, stContext.chat[selection.start], genResponse.mainMsg, genResponse.reasoning);
 
-	await stContext.eventSource.emit("ILS_SummaryAdded", { msgIndex: selection.start, originalMessages: originalMessages, isManual: false, isRegenerate: false });
+	await stContext.eventSource.emit("ICS_SummaryAdded", { msgIndex: selection.start, originalMessages: originalMessages, isManual: false, isRegenerate: false });
 
 	ClearSelection(stContext, false);
 
@@ -401,7 +401,7 @@ async function GenerateSummaryAI()
 	await SwapBackFromSummaryProfile(stContext, profileSwap);
 
 	stContext.activateSendButtons();
-	ilsInstance.operationLock = false;
+	icsInstance.operationLock = false;
 
 	if (chatReload2)
 		BringIntoView(selection.start);
@@ -416,11 +416,11 @@ async function GenerateSummaryManual()
 	if (!IsValidRangeSelection(selection))
 		return false;
 
-	const ilsInstance = GetILSInstance();
-	if (ilsInstance.operationLock)
+	const icsInstance = GetICSInstance();
+	if (icsInstance.operationLock)
 		return false;
 
-	ilsInstance.operationLock = true;
+	icsInstance.operationLock = true;
 
 	// Prepare original messages and prompt
 	const originalMessages = stContext.chat.slice(selection.start, selection.end + 1);
@@ -429,7 +429,7 @@ async function GenerateSummaryManual()
 	newSummaryMsg.mes = "_Manual Summary_\n_Edit and replace this message with a summary_";
 	newSummaryMsg.send_date = getMessageTimeStamp();
 	newSummaryMsg.extra.api = "custom";
-	newSummaryMsg.extra.model = "Inline Summary Extension - Manual Summary";
+	newSummaryMsg.extra.model = "Inline Chronicle Scenes Extension - Manual Summary";
 	newSummaryMsg.extra.token_count = await stContext.getTokenCountAsync(newSummaryMsg.mes);
 
 	// Delete Originals
@@ -437,7 +437,7 @@ async function GenerateSummaryManual()
 	// Add Summary
 	stContext.chat.splice(selection.start, 0, newSummaryMsg);
 
-	await stContext.eventSource.emit("ILS_SummaryAdded", { msgIndex: selection.start, originalMessages: originalMessages, isManual: true, isRegenerate: false });
+	await stContext.eventSource.emit("ICS_SummaryAdded", { msgIndex: selection.start, originalMessages: originalMessages, isManual: true, isRegenerate: false });
 
 	ClearSelection(stContext, false);
 
@@ -445,7 +445,7 @@ async function GenerateSummaryManual()
 
 	if (chatReload)
 		BringIntoView(selection.start);
-	ilsInstance.operationLock = false;
+	icsInstance.operationLock = false;
 
 	return chatReload;
 }
@@ -458,20 +458,20 @@ async function RegenerateSummary(msgIndex)
 	if (!HasOriginalMessages(summaryMsg))
 		return;
 
-	const ilsInstance = GetILSInstance()
-	if (ilsInstance.operationLock)
+	const icsInstance = GetICSInstance()
+	if (icsInstance.operationLock)
 		return;
 
-	ilsInstance.operationLock = true;
+	icsInstance.operationLock = true;
 	stContext.deactivateSendButtons();
 
 	// Swap Profile
-	const profileSwap = await SwapToSummaryProfile(stContext, ilsInstance);
+	const profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
 
 	if (!profileSwap.success)
 	{
 		stContext.activateSendButtons();
-		ilsInstance.operationLock = false;
+		icsInstance.operationLock = false;
 		return;
 	}
 
@@ -482,7 +482,7 @@ async function RegenerateSummary(msgIndex)
 	{
 		ShowError("Failed to make summary prompt.\n" + promptError);
 		stContext.activateSendButtons();
-		ilsInstance.operationLock = false;
+		icsInstance.operationLock = false;
 		return
 	}
 
@@ -515,7 +515,7 @@ async function RegenerateSummary(msgIndex)
 
 	await PopulateSummaryMessage(stContext, summaryMsg, genResponse.mainMsg, genResponse.reasoning);
 
-	await stContext.eventSource.emit("ILS_SummaryAdded", { msgIndex: msgIndex, originalMessages: originalMessages, isManual: false, isRegenerate: true });
+	await stContext.eventSource.emit("ICS_SummaryAdded", { msgIndex: msgIndex, originalMessages: originalMessages, isManual: false, isRegenerate: true });
 
 	// Save and reload to reflect the final response in the UI
 	await SaveAndReloadChat(stContext, "Failed to Save and Reload chat. New Summary could not be saved. Refreshing the page is recommended.");
@@ -523,7 +523,7 @@ async function RegenerateSummary(msgIndex)
 	await SwapBackFromSummaryProfile(stContext, profileSwap);
 
 	stContext.activateSendButtons();
-	ilsInstance.operationLock = false;
+	icsInstance.operationLock = false;
 
 	BringIntoView(msgIndex);
 }
@@ -534,7 +534,7 @@ async function RegenerateSummary(msgIndex)
 const kMsgActionButtons = [
 	// Select Message Range End
 	{
-		className: "ils_msg_btn_selectEnd",
+		className: "ics_msg_btn_selectEnd",
 		icon: "fa-arrow-right-to-bracket",
 		title: "Select Summary End",
 
@@ -548,7 +548,7 @@ const kMsgActionButtons = [
 			selection.end = msgIndex;
 			RefreshAllMessageButtons();
 
-			await stContext.eventSource.emit("ILS_EndMsgSelected", { msgIndex });
+			await stContext.eventSource.emit("ICS_EndMsgSelected", { msgIndex });
 		},
 
 		GetColor(msgIndex)
@@ -566,7 +566,7 @@ const kMsgActionButtons = [
 	},
 	// Select Message Range Start
 	{
-		className: "ils_msg_btn_selectStart",
+		className: "ics_msg_btn_selectStart",
 		icon: "fa-arrow-right-from-bracket",
 		title: "Select Summary Start",
 
@@ -580,7 +580,7 @@ const kMsgActionButtons = [
 			selection.start = msgIndex;
 			RefreshAllMessageButtons();
 
-			await stContext.eventSource.emit("ILS_StartMsgSelected", { msgIndex });
+			await stContext.eventSource.emit("ICS_StartMsgSelected", { msgIndex });
 		},
 
 		GetColor(msgIndex)
@@ -598,7 +598,7 @@ const kMsgActionButtons = [
 	},
 	// Clear Selection
 	{
-		className: "ils_msg_btn_clearSel",
+		className: "ics_msg_btn_clearSel",
 		icon: "fa-broom",
 		title: "Clear Selection",
 
@@ -617,7 +617,7 @@ const kMsgActionButtons = [
 			const stContext = SillyTavern.getContext();
 			ClearSelection(stContext);
 
-			await stContext.eventSource.emit("ILS_SelectionCleared", {});
+			await stContext.eventSource.emit("ICS_SelectionCleared", {});
 		},
 
 		GetColor(msgIndex)
@@ -630,7 +630,7 @@ const kMsgActionButtons = [
 	},
 	// Summarise Selected Range - LLM
 	{
-		className: "ils_msg_btn_summarise",
+		className: "ics_msg_btn_summarise",
 		icon: "fa-robot",
 		title: "Summarise (AI)",
 
@@ -656,7 +656,7 @@ const kMsgActionButtons = [
 	},
 	// Summarise Selected Range - Manual
 	{
-		className: "ils_msg_btn_summarise_manual",
+		className: "ics_msg_btn_summarise_manual",
 		icon: "fa-user-tag",
 		title: "Summarise (Manual)",
 
@@ -688,22 +688,22 @@ const kMsgActionButtons = [
 const kHeaderButtons = [
 	// Restore Original Messages
 	{
-		className: "ils_hrd_btn_restore",
+		className: "ics_hrd_btn_restore",
 		icon: "fa-file-arrow-up",
 		title: "Restore Original and Delete Summary",
 
 		async OnClick(msgIndex)
 		{
-			const ilsInstance = GetILSInstance()
-			if (ilsInstance.operationLock)
+			const icsInstance = GetICSInstance()
+			if (icsInstance.operationLock)
 				return;
 
 			const stContext = SillyTavern.getContext();
 
-			ilsInstance.operationLock = true;
+			icsInstance.operationLock = true;
 			stContext.deactivateSendButtons();
 
-			await stContext.eventSource.emit("ILS_RestoreOriginalsBegin", { msgIndex });
+			await stContext.eventSource.emit("ICS_RestoreOriginalsBegin", { msgIndex });
 
 			const summaryMsg = GetMessageByIndex(msgIndex, stContext);
 
@@ -720,19 +720,19 @@ const kHeaderButtons = [
 
 			ClearSelection(stContext, false);
 
-			await stContext.eventSource.emit("ILS_RestoreOriginalsEnd", { msgIndex });
+			await stContext.eventSource.emit("ICS_RestoreOriginalsEnd", { msgIndex });
 
 			await SaveAndReloadChat(stContext, "Failed to Save and Reload chat. Original Messages could not be restored. Refreshing the page is recommended.");
 
 			stContext.activateSendButtons();
-			ilsInstance.operationLock = false;
+			icsInstance.operationLock = false;
 
 			BringIntoView(msgIndex);
 		}
 	},
 	// Regenerate
 	{
-		className: "ils_hdr_btn_regenerate",
+		className: "ics_hdr_btn_regenerate",
 		icon: "fa-robot",
 		title: "Re-Summarise (AI)",
 
@@ -774,7 +774,7 @@ function RefreshMessageElements(messageDiv, msgIndex)
 		}
 	});
 
-	const existingOrigMsgDiv = messageDiv.querySelector(".ils_original_messages_root");
+	const existingOrigMsgDiv = messageDiv.querySelector(".ics_original_messages_root");
 	if (HasOriginalMessages(msgObject))
 	{
 		if (existingOrigMsgDiv)
@@ -796,7 +796,7 @@ function RefreshMessageElements(messageDiv, msgIndex)
 			}
 
 			// Ensure correct message count
-			const containerElement = messageDiv.querySelector(".ils_messages_container_root");
+			const containerElement = messageDiv.querySelector(".ics_messages_container_root");
 			if (containerElement)
 			{
 				if (containerElement.getAttribute("msgCount") != msgObject[kExtraDataKey][kOriginalMessagesKey].length)
@@ -809,7 +809,7 @@ function RefreshMessageElements(messageDiv, msgIndex)
 		else
 		{
 			const newOrigMsgDiv = document.createElement("div");
-			newOrigMsgDiv.className = "ils_original_messages_root";
+			newOrigMsgDiv.className = "ics_original_messages_root";
 			newOrigMsgDiv.setAttribute("mesid", msgIndex);
 
 			newOrigMsgDiv.appendChild(CreateOriginalMessagesContainer(msgIndex, msgObject));
@@ -865,16 +865,16 @@ function CreateOriginalMessagesContainer(msgIndex, msgObject, depth = 0, path = 
 
 	const containerRoot = document.createElement("div");
 	containerRoot.setAttribute("msgCount", originals.length);
-	containerRoot.className = "ils_messages_container_root";
+	containerRoot.className = "ics_messages_container_root";
 	containerRoot.style.borderLeft = `2px solid ${GetDepthColour(depth)}`;
 	containerRoot.style.paddingLeft = "2px";
 
 	// Header (flex with label on left and expand icon on right)
 	const containerHeader = document.createElement("div");
-	containerHeader.className = "ils_msg_container_header";
-	containerHeader.setAttribute("ils-msg-depth", depth);
-	containerHeader.setAttribute("ils-msg-index", msgIndex);
-	containerHeader.setAttribute("ils-msg-path", JSON.stringify([...path, msgIndex]));
+	containerHeader.className = "ics_msg_container_header";
+	containerHeader.setAttribute("ics-msg-depth", depth);
+	containerHeader.setAttribute("ics-msg-index", msgIndex);
+	containerHeader.setAttribute("ics-msg-path", JSON.stringify([...path, msgIndex]));
 	containerHeader.style.background = `linear-gradient(90deg, ${GetDepthColourWithAlpha(depth, 0.3)}, transparent)`;
 	containerHeader.style.border = `1px solid ${GetDepthColourWithAlpha(depth, 0.18)}`;
 
@@ -913,15 +913,15 @@ function CreateOriginalMessagesContainer(msgIndex, msgObject, depth = 0, path = 
 	headerLabel.textContent = `Original Messages: ${visMsg}/${originals.length} used | ~${origTokens} tokens`;
 
 	const expandIcon = document.createElement("div");
-	expandIcon.className = "ils_expand_icon mes_button fa-solid fa-caret-right";
+	expandIcon.className = "ics_expand_icon mes_button fa-solid fa-caret-right";
 
 	containerHeader.appendChild(headerLabel);
 	containerHeader.appendChild(expandIcon);
 
 	// Contents - Empty by default, filled in when expanding
 	const containerContents = document.createElement("div");
-	containerContents.className = "ils_msg_container_contents";
-	containerContents.setAttribute("ils-msg-depth", depth);
+	containerContents.className = "ics_msg_container_contents";
+	containerContents.setAttribute("ics-msg-depth", depth);
 
 	// Add to root
 	containerRoot.appendChild(containerHeader);
@@ -932,7 +932,7 @@ function CreateOriginalMessagesContainer(msgIndex, msgObject, depth = 0, path = 
 function OrigMsgHeaderSeparator(depth)
 {
 	const sep = document.createElement("div");
-	sep.className = "ils_separator";
+	sep.className = "ics_separator";
 	sep.style.background = `${GetDepthColourWithAlpha(depth, 0.22)}`;
 	return sep;
 }
@@ -941,19 +941,19 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 {
 	// Main Element
 	const messageRoot = document.createElement("div");
-	messageRoot.className = "ils_original_message";
+	messageRoot.className = "ics_original_message";
 	messageRoot.style.border = `1px solid ${GetDepthColourWithAlpha(depth, 0.22)}`;
 
 	// Header
 	const headerRow = document.createElement("div");
-	headerRow.className = "ils_original_message_header flex-container";
+	headerRow.className = "ics_original_message_header flex-container";
 	messageRoot.appendChild(headerRow);
 
 	// Avatar Image
 	if (!power_user.hideChatAvatars_enabled)
 	{
 		const avatarImg = document.createElement("img");
-		avatarImg.className = "ils_avi_img";
+		avatarImg.className = "ics_avi_img";
 		if (!msgObject.is_user)
 		{
 			if (msgObject.force_avatar)
@@ -1015,7 +1015,7 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 
 	// Messae Contents
 	const contentDiv = document.createElement("div");
-	contentDiv.className = "ils_mes_text";
+	contentDiv.className = "ics_mes_text";
 	messageRoot.appendChild(contentDiv);
 
 	// Check if there are images
@@ -1029,7 +1029,7 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 		if (mediaItem?.url)
 		{
 			const imgElem = document.createElement("img");
-			imgElem.className = "ils_mes_img";
+			imgElem.className = "ics_mes_img";
 			imgElem.src = mediaItem.url;
 			contentDiv.appendChild(imgElem);
 		}
@@ -1052,18 +1052,18 @@ function HandleMessagesHeaderClick(containerHeaderDiv)
 {
 	const stContext = SillyTavern.getContext();
 
-	const msgDepth = Number(containerHeaderDiv.getAttribute("ils-msg-depth"));
-	const msgIndex = Number(containerHeaderDiv.getAttribute("ils-msg-index"));
-	const pathStr = containerHeaderDiv.getAttribute("ils-msg-path");
+	const msgDepth = Number(containerHeaderDiv.getAttribute("ics-msg-depth"));
+	const msgIndex = Number(containerHeaderDiv.getAttribute("ics-msg-index"));
+	const pathStr = containerHeaderDiv.getAttribute("ics-msg-path");
 
 	if (isNaN(msgDepth) || isNaN(msgIndex))
 		return;
 
-	const containerContents = containerHeaderDiv.parentElement.querySelector(".ils_msg_container_contents");
+	const containerContents = containerHeaderDiv.parentElement.querySelector(".ics_msg_container_contents");
 	if (!containerContents)
 		return;
 
-	const expandIcon = containerHeaderDiv.querySelector('.ils_expand_icon');
+	const expandIcon = containerHeaderDiv.querySelector('.ics_expand_icon');
 
 	if (containerContents.childNodes.length === 0)
 	{
@@ -1074,7 +1074,7 @@ function HandleMessagesHeaderClick(containerHeaderDiv)
 		}
 		catch (e)
 		{
-			console.error("[ILS] Failed to parse message path:", e);
+			console.error("[ICS] Failed to parse message path:", e);
 			return;
 		}
 
@@ -1094,13 +1094,13 @@ function HandleMessagesHeaderClick(containerHeaderDiv)
 		});
 
 		if (expandIcon)
-			expandIcon.className = "ils_expand_icon mes_button fa-solid fa-caret-down";
+			expandIcon.className = "ics_expand_icon mes_button fa-solid fa-caret-down";
 	}
 	else
 	{
 		containerContents.innerHTML = "";
 		if (expandIcon)
-			expandIcon.className = "ils_expand_icon mes_button fa-solid fa-caret-right";
+			expandIcon.className = "ics_expand_icon mes_button fa-solid fa-caret-right";
 	}
 }
 
@@ -1125,7 +1125,7 @@ function MainClickHandler(e)
 	}
 
 	// Header Click
-	const containerHeaderDiv = e.target.closest(".ils_msg_container_header");
+	const containerHeaderDiv = e.target.closest(".ics_msg_container_header");
 	if (containerHeaderDiv)
 	{
 		HandleMessagesHeaderClick(containerHeaderDiv);
@@ -1215,7 +1215,7 @@ async function SummariseCommand(namedArgs, unnamedArgs)
 
 	if (!IsValidRangeSelection(selection))
 	{
-		toastr.error("[ILS] Invalid message range: " + String(selection.start) + " - " + String(selection.end));
+		toastr.error("[ICS] Invalid message range: " + String(selection.start) + " - " + String(selection.end));
 		ClearSelection(stContext);
 		return "";
 	}
@@ -1233,13 +1233,13 @@ async function RestoreCommand(namedArgs, unnamedArgs)
 	const idParams = String(unnamedArgs).split(' ');
 	let numToRestore = idParams[0] ? Math.max(0, parseInt(idParams[0], 10)) : 0;
 
-	const ilsInstance = GetILSInstance();
-	if (ilsInstance.operationLock)
+	const icsInstance = GetICSInstance();
+	if (icsInstance.operationLock)
 		return "";
 
 	const stContext = SillyTavern.getContext();
 
-	ilsInstance.operationLock = true;
+	icsInstance.operationLock = true;
 	stContext.deactivateSendButtons();
 
 	let didRestore = false;
@@ -1278,7 +1278,7 @@ async function RestoreCommand(namedArgs, unnamedArgs)
 	}
 
 	stContext.activateSendButtons();
-	ilsInstance.operationLock = false;
+	icsInstance.operationLock = false;
 
 	return "";
 }
@@ -1411,7 +1411,7 @@ async function Experiment2(namedArgs, unnamedArgs)
 jQuery(async () =>
 {
 	const stContext = SillyTavern.getContext();
-	const ilsInstance = GetILSInstance();
+	const icsInstance = GetICSInstance();
 
 	await LoadSettings(stContext);
 
@@ -1419,7 +1419,7 @@ jQuery(async () =>
 	const settingsHtml = await $.get(kSettingsFile);
 
 	const $extensions = $("#extensions_settings");
-	const $existing = $extensions.find(".inline-summary-settings");
+	const $existing = $extensions.find(".inline-chronicle-settings");
 	if ($existing.length > 0)
 		$existing.replaceWith(settingsHtml);
 	else
@@ -1451,17 +1451,17 @@ jQuery(async () =>
 	}
 	else
 	{
-		console.error("[ILS] Could not find message template to inject buttons");
+		console.error("[ICS] Could not find message template to inject buttons");
 	}
 
 	// Chat Observer
 	const chatContainer = document.getElementById("chat");
 	if (chatContainer)
 	{
-		if (ilsInstance.chatObs)
-			ilsInstance.chatObs.disconnect();
+		if (icsInstance.chatObs)
+			icsInstance.chatObs.disconnect();
 
-		ilsInstance.chatObs = new MutationObserver(mutations =>
+		icsInstance.chatObs = new MutationObserver(mutations =>
 		{
 			for (const m of mutations)
 			{
@@ -1477,11 +1477,11 @@ jQuery(async () =>
 			}
 		});
 
-		ilsInstance.chatObs.observe(chatContainer, { childList: true, subtree: true });
+		icsInstance.chatObs.observe(chatContainer, { childList: true, subtree: true });
 	}
 	else
 	{
-		console.error("[ILS] Failed to setup Observer.")
+		console.error("[ICS] Failed to setup Observer.")
 	}
 
 	// Other Events
@@ -1495,10 +1495,10 @@ jQuery(async () =>
 	for (const { type, handler } of kEventsToRegister)
 	{
 		const flagName = `evt_${type}_registered`;
-		if (!ilsInstance[flagName])
+		if (!icsInstance[flagName])
 		{
 			stContext.eventSource.on(type, handler);
-			ilsInstance[flagName] = true;
+			icsInstance[flagName] = true;
 		}
 	}
 
@@ -1506,7 +1506,7 @@ jQuery(async () =>
 	document.addEventListener("click", MainClickHandler);
 
 	stContext.SlashCommandParser.addCommandObject(stContext.SlashCommand.fromProps({
-		name: "ils-summarise",
+		name: "ics-summarise",
 		callback: SummariseCommand,
 		namedArgumentList: [
 			stContext.SlashCommandNamedArgument.fromProps({
@@ -1534,14 +1534,14 @@ jQuery(async () =>
 		</div>
 		<div>
 			<strong>Examples:</strong>
-			<pre><code class="language-stscript">/ils-summarise 8 16</code></pre>
-			<pre><code class="language-stscript">/ils-summarise manual=true 10 20</code></pre>
+			<pre><code class="language-stscript">/ics-summarise 8 16</code></pre>
+			<pre><code class="language-stscript">/ics-summarise manual=true 10 20</code></pre>
 		</div>
 		`
 	}));
 
 	stContext.SlashCommandParser.addCommandObject(stContext.SlashCommand.fromProps({
-		name: "ils-restore",
+		name: "ics-restore",
 		callback: RestoreCommand,
 		unnamedArgumentList: [
 			stContext.SlashCommandArgument.fromProps({
@@ -1556,13 +1556,13 @@ jQuery(async () =>
 		</div>
 		<div>
 			<strong>Examples:</strong>
-			<pre><code class="language-stscript">/ils-restore 3</code></pre>
+			<pre><code class="language-stscript">/ics-restore 3</code></pre>
 		</div>
 		`
 	}));
 
 	stContext.SlashCommandParser.addCommandObject(stContext.SlashCommand.fromProps({
-		name: "ils-experimental-summarise-linear",
+		name: "ics-experimental-summarise-linear",
 		callback: Experiment1,
 		namedArgumentList: [
 			stContext.SlashCommandNamedArgument.fromProps({
@@ -1585,14 +1585,14 @@ jQuery(async () =>
 		</div>
 		<div>
 			<strong>Examples:</strong>
-			<pre><code class="language-stscript">/ils-experimental-summarise-linear 10</code></pre>
-			<pre><code class="language-stscript">/ils-experimental-summarise-linear manual=true 10</code></pre>
+			<pre><code class="language-stscript">/ics-experimental-summarise-linear 10</code></pre>
+			<pre><code class="language-stscript">/ics-experimental-summarise-linear manual=true 10</code></pre>
 		</div>
 		`
 	}));
 
 	stContext.SlashCommandParser.addCommandObject(stContext.SlashCommand.fromProps({
-		name: "ils-experimental-summarise-stacked",
+		name: "ics-experimental-summarise-stacked",
 		callback: Experiment2,
 		namedArgumentList: [
 			stContext.SlashCommandNamedArgument.fromProps({
@@ -1615,11 +1615,11 @@ jQuery(async () =>
 		</div>
 		<div>
 			<strong>Examples:</strong>
-			<pre><code class="language-stscript">/ils-experimental-summarise-stacked 10</code></pre>
-			<pre><code class="language-stscript">/ils-experimental-summarise-stacked manual=true 10</code></pre>
+			<pre><code class="language-stscript">/ics-experimental-summarise-stacked 10</code></pre>
+			<pre><code class="language-stscript">/ics-experimental-summarise-stacked manual=true 10</code></pre>
 		</div>
 		`
 	}));
 
-	console.log("[ILS] Inline Summary - Ready");
+	console.log("[ICS] Inline Chronicle Scenes - Ready");
 });

@@ -1,14 +1,14 @@
 /* ===========================
-   InlineSummary - Styles
+   InlineChronicleScenes - Styles
    =========================== */
 
 /* Container Root */
-.ils_messages_container_root {
+.ics_messages_container_root {
 	margin: 4px 0;
 }
 
 /* Container Header */
-.ils_msg_container_header {
+.ics_msg_container_header {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -18,25 +18,25 @@
 	transition: background-color 0.2s ease;
 }
 
-.ils_msg_container_header:hover {
+.ics_msg_container_header:hover {
 	opacity: 0.9;
 }
 
 /* Header Label */
-.ils_msg_container_header {
+.ics_msg_container_header {
 	font-size: 0.85rem;
 	font-weight: 600;
 }
 
 /* Original Message */
-.ils_original_message {
+.ics_original_message {
 	border-radius: 5px;
 	padding: 5px;
 	margin: 3px 0;
 }
 
 /* Message Header Row */
-.ils_original_message_header {
+.ics_original_message_header {
 	display: flex;
 	align-items: center;
 	margin-bottom: 2px;
@@ -44,7 +44,7 @@
 }
 
 /* Avatar Img */
-.ils_avi_img {
+.ics_avi_img {
 	max-width: 48px;
 	max-height: 48px;
 	width: auto;
@@ -52,21 +52,21 @@
 }
 
 /* Separator */
-.ils_separator {
+.ics_separator {
 	width: 2px;
 	height: 24px;
 	margin: 0 3px;
 }
 
 /* Loading Spinner */
-.ils_loading_spinner {
+.ics_loading_spinner {
 	display: flex;
 	justify-content: center;
 	align-items: center;
 	padding: 20px;
 }
 
-.ils_loading_spinner i {
+.ics_loading_spinner i {
 	font-size: 24px;
 	animation: spin 1s linear infinite;
 	color: #888;
@@ -91,132 +91,132 @@ We want to follow the same rule as the default theme, but we can't use 'mes_text
 So instead python scirpt generates equivalent style that can be used instead, though it won't match any custom themes people might want.
 */
 
-.ils_mes_text table {
+.ics_mes_text table {
 	border-spacing: 0;
 	border-collapse: collapse;
 	margin-bottom: 10px
 }
 
-.ils_mes_text td,
-.ils_mes_text th {
+.ics_mes_text td,
+.ics_mes_text th {
 	border: 1px solid;
 	border-collapse: collapse;
 	padding: 0.25em
 }
 
-.ils_mes_text p {
+.ics_mes_text p {
 	margin-top: 0;
 	margin-bottom: 10px
 }
 
-.ils_mes_text p:last-child {
+.ics_mes_text p:last-child {
 	margin-bottom: 0
 }
 
-.ils_mes_text li tt {
+.ics_mes_text li tt {
 	display: inline-block
 }
 
-.ils_mes_text ol,
-.ils_mes_text ul {
+.ics_mes_text ol,
+.ics_mes_text ul {
 	margin-top: 5px;
 	margin-bottom: 5px
 }
 
-.ils_mes_text br {
+.ics_mes_text br {
 	content: " "
 }
 
-.ils_mes_text i,
-.ils_mes_text em {
+.ics_mes_text i,
+.ics_mes_text em {
 	color: var(--SmartThemeEmColor)
 }
 
-.ils_mes_text q i,
-.ils_mes_text q em {
+.ics_mes_text q i,
+.ics_mes_text q em {
 	color: inherit
 }
 
-.ils_mes_text u {
+.ics_mes_text u {
 	color: var(--SmartThemeUnderlineColor)
 }
 
-.ils_mes_text q {
+.ics_mes_text q {
 	color: var(--SmartThemeQuoteColor)
 }
 
-.ils_mes_text font[color] em,
-.ils_mes_text font[color] i,
-.ils_mes_text font[color] u,
-.ils_mes_text font[color] q {
+.ics_mes_text font[color] em,
+.ics_mes_text font[color] i,
+.ics_mes_text font[color] u,
+.ics_mes_text font[color] q {
 	color: inherit
 }
 
-.ils_mes_text rp {
+.ics_mes_text rp {
 	display: block
 }
 
-.ils_mes_text blockquote {
+.ics_mes_text blockquote {
 	border-left: 3px solid var(--SmartThemeQuoteColor);
 	padding-left: 10px;
 	background-color: var(--black30a);
 	margin: 0
 }
 
-.ils_mes_text strong em,
-.ils_mes_text strong,
-.ils_mes_text h2,
-.ils_mes_text h1 {
+.ics_mes_text strong em,
+.ics_mes_text strong,
+.ics_mes_text h2,
+.ics_mes_text h1 {
 	font-weight: bold
 }
 
-.ils_mes_text pre code {
+.ics_mes_text pre code {
 	position: relative;
 	display: block;
 	overflow-x: auto;
 	padding: 1em
 }
 
-.ils_mes_text img:not(.ils_mes_img) {
+.ics_mes_text img:not(.ics_mes_img) {
 	max-width: 100%;
 	max-height: var(--doc-height)
 }
 
-.ils_mes_text .text_segment {
+.ics_mes_text .text_segment {
 	animation-name: fade-in;
 	animation-timing-function: ease-in-out;
 	/* Not using variables for duration as they are zeroed when reduced motion is enabled */
 	animation-duration: 300ms
 }
 
-.mes.smallSysMes .ils_mes_text p:last-child {
+.mes.smallSysMes .ics_mes_text p:last-child {
 	margin: 0
 }
 
-.mes.smallSysMes .ils_mes_text {
+.mes.smallSysMes .ics_mes_text {
 	padding: 0 !important;
 	text-align: center
 }
 
-.ils_mes_text {
+.ics_mes_text {
 	font-weight: 500;
 	line-height: calc(var(--mainFontSize) + 0.5rem);
 	max-width: 100%;
 	overflow-wrap: anywhere
 }
 
-.ils_mes_text {
+.ics_mes_text {
 	padding-left: 0;
 	padding-top: 5px;
 	padding-bottom: 5px;
 	padding-right: var(--mes-right-spacing)
 }
 
-.ils_mes_text hr {
+.ics_mes_text hr {
 	opacity: 0.4
 }
 
-.ils_mes_img {
+.ics_mes_img {
 	max-width: 100%;
 	max-height: 40vh;
 	image-rendering: -webkit-optimize-contrast;
