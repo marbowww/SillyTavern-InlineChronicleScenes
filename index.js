@@ -1,8 +1,3 @@
-// SillyTavern - Inline Chronicle Scenes Extension
-
-// =========================
-// Constants
-// =========================
 const kMsgBtnColours = {
 	default: null,
 	selected: "#4CAF50",
@@ -21,10 +16,6 @@ const kDepthColours = [
 	"#FFB7CE",
 	"#C7FF8F",
 ];
-
-// =========================
-// Includes/API/Globals
-// =========================
 
 import { getGeneratingApi, getGeneratingModel, this_chid, system_avatar, default_avatar } from "../../../../script.js";
 import { timestampToMoment } from '../../../../scripts/utils.js';
@@ -63,9 +54,22 @@ import
 	BuildSceneSource,
 	BuildLegacySummarySource,
 } from './generate.js'
-// =========================
-// Helpers
-// =========================
+
+import
+{
+	loadTargetLorebook,
+	createDraftEntry,
+	commitSceneEntry,
+	saveDisabledDraft,
+	getChronicleMetadata,
+	computeNextSceneNumber,
+	decideSceneAction,
+	ChronicleLorebookError,
+	kChronicleErrorCodes,
+} from './lorebook.js'
+
+import { ComputeFingerprint } from './fingerprint.js'
+
 function GetDepthColour(depth)
 {
 	return kDepthColours[depth % kDepthColours.length];
@@ -104,9 +108,6 @@ async function SaveAndReloadChat(stContext, errorMsg = null)
 	return true;
 }
 
-// =========================
-// Selection Helpers
-// =========================
 function GetSelection(stContext)
 {
 	if (!stContext.chatMetadata.ics_selection)
@@ -135,10 +136,6 @@ function IsValidRangeSelection(selection)
 		&& selection.end !== null
 		&& (selection.end - selection.start) >= 1;
 }
-
-// =========================
-// Legacy Functions
-// =========================
 
 function HasLegacyOriginalMessages(msgObject)
 {
@@ -172,10 +169,6 @@ function RecoverOldData(msgObject)
 	return false;
 }
 
-// =========================
-// Chat Message Functions
-// =========================
-
 function HasOriginalMessages(msgObject)
 {
 	return msgObject && msgObject[kExtraDataKey] && Array.isArray(msgObject[kExtraDataKey][kOriginalMessagesKey]);
@@ -205,7 +198,6 @@ async function CreateEmptySummaryMessage(originalMessages, stContext)
 			break;
 	}
 
-	// Store original messages
 	summary[kExtraDataKey] = {};
 	summary[kExtraDataKey][kOriginalMessagesKey] = originalMessages;
 	summary[kExtraDataKey][kMessageEstimatedTokenCountKey] = await Promise.all(originalMessages.map(item => stContext.getTokenCountAsync(item.mes)));
@@ -218,16 +210,12 @@ async function BringIntoView(msgIndex)
 	if (!gSettings.autoScroll)
 		return;
 
-	// Still need sleep since 'chat-scrollto' is not 100% reliable
+	// The ST scroll command is not reliable without a short delay.
 	await Sleep(100);
 
 	const stContext = SillyTavern.getContext();
 	await stContext.executeSlashCommandsWithOptions(`/chat-scrollto ${msgIndex}`);
 }
-
-// =========================
-// Generation Functions
-// =========================
 
 async function SwapToSummaryProfile(stContext, icsInstance)
 {
@@ -309,6 +297,166 @@ async function PopulateSummaryMessage(stContext, summaryMsg, msgText, msgReasoni
 	summaryMsg.extra.token_count = await stContext.getTokenCountAsync(summaryMsg.mes);
 }
 
+async function CreateScene(confirmOverwrite = false)
+{
+	let stContext = SillyTavern.getContext();
+	const selection = GetSelection(stContext);
+	if (!IsValidRangeSelection(selection))
+		return false;
+
+	const icsInstance = GetICSInstance()
+	if (icsInstance.operationLock)
+		return false;
+
+	icsInstance.operationLock = true;
+	stContext.deactivateSendButtons();
+
+	const cleanup = () =>
+	{
+		stContext.activateSendButtons();
+		icsInstance.operationLock = false;
+	};
+
+	let profileSwap = null;
+
+	try
+	{
+		const sceneSource = BuildSceneSource(stContext.chat, selection.start, selection.end);
+		if (!sceneSource.ok)
+		{
+			ShowError("Failed to prepare Scene source.\n" + sceneSource.error);
+			cleanup();
+			return false;
+		}
+
+		const fingerprint = await ComputeFingerprint(sceneSource.messages);
+
+		const target = await loadTargetLorebook(stContext);
+
+		profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
+		if (!profileSwap.success)
+		{
+			cleanup();
+			return false;
+		}
+
+		const existingRecord = getChronicleMetadata(stContext).find(rec =>
+			rec.lorebookName === target.lorebookName
+			&& rec.entryUid !== null && rec.entryUid !== undefined
+			&& rec.start === selection.start
+			&& rec.end === selection.end
+			&& rec.fingerprint === fingerprint);
+
+		const decision = decideSceneAction({
+			lorebookData: target.lorebookData,
+			existingRecord: existingRecord ?? null,
+			confirmOverwrite,
+		});
+
+		let entry = null;
+		if (decision.action === "error")
+		{
+			ShowError(decision.message);
+			await SwapBackFromSummaryProfile(stContext, profileSwap);
+			cleanup();
+			return false;
+		}
+		else if (decision.action === "await_confirmation")
+		{
+			ShowWarning("This range matches an existing Scene. Run again with confirmation to overwrite.");
+			await SwapBackFromSummaryProfile(stContext, profileSwap);
+			cleanup();
+			return false;
+		}
+		else if (decision.action === "overwrite")
+		{
+			entry = decision.entry;
+		}
+
+		const sceneNumber = computeNextSceneNumber(target.lorebookData);
+		const sourceMetadata = {
+			start: selection.start,
+			end: selection.end,
+			fingerprint,
+			sceneNumber,
+		};
+
+		if (!entry)
+		{
+			entry = createDraftEntry(target.lorebookName, target.lorebookData, sourceMetadata);
+			await saveDisabledDraft(target.lorebookName, target.lorebookData);
+		}
+
+		const { promptOk, promptMsg, promptError } = await MakeSummaryPrompt(selection.start, stContext.chat.length - (selection.end + 1), sceneSource.messages, stContext, gSettings);
+		if (!promptOk)
+		{
+			ShowError("Failed to make Scene prompt.\n" + promptError);
+			await SwapBackFromSummaryProfile(stContext, profileSwap);
+			cleanup();
+			return false;
+		}
+
+		const genStart = await StartGenerate(stContext, promptMsg, gSettings.tokenLimit);
+		const genResponse = await FinishGenerate(stContext, genStart);
+
+		if (!genResponse.isOk || !genResponse.mainMsg)
+		{
+			await saveDisabledDraft(target.lorebookName, target.lorebookData);
+			ShowError("Scene generation failed. A disabled draft was saved to the Chat Lorebook for inspection.");
+			await SwapBackFromSummaryProfile(stContext, profileSwap);
+			cleanup();
+			return false;
+		}
+
+		const title = `Scene ${sceneNumber}: ${genResponse.mainMsg.trim().split("\n")[0].slice(0, 60)}`;
+		await commitSceneEntry(stContext, target, entry, {
+			title,
+			content: genResponse.mainMsg,
+			start: selection.start,
+			end: selection.end,
+			fingerprint,
+		}, sceneNumber);
+
+		await stContext.eventSource.emit("ICS_SceneCreated", {
+			lorebookName: target.lorebookName,
+			entryUid: entry.uid,
+			start: selection.start,
+			end: selection.end,
+			fingerprint,
+			sceneNumber,
+		});
+
+		ClearSelection(stContext, false);
+		await SwapBackFromSummaryProfile(stContext, profileSwap);
+		cleanup();
+		return true;
+	}
+	catch (e)
+	{
+		if (profileSwap)
+			await SwapBackFromSummaryProfile(stContext, profileSwap);
+
+		if (e instanceof ChronicleLorebookError)
+		{
+			const code = e.code;
+			if (code === kChronicleErrorCodes.NO_CHAT_LOREBOOK)
+				ShowError("No Chat Lorebook is bound to the current chat. Chronicle requires a Chat Lorebook.");
+			else if (code === kChronicleErrorCodes.LOREBOOK_LOAD_FAILED)
+				ShowError("Failed to load the Chat Lorebook.\n" + e.message);
+			else if (code === kChronicleErrorCodes.ENTRY_NOT_OWNED)
+				ShowError("The target Entry is not owned by Chronicle. It will not be modified.");
+			else
+				ShowError("Chronicle Lorebook error: " + e.message);
+		}
+		else
+		{
+			ShowError("Failed to create Scene.\n" + (e?.message ?? e));
+		}
+		cleanup();
+		return false;
+	}
+}
+
 async function GenerateSummaryAI()
 {
 	let stContext = SillyTavern.getContext();
@@ -323,7 +471,6 @@ async function GenerateSummaryAI()
 	icsInstance.operationLock = true;
 	stContext.deactivateSendButtons();
 
-	// Swap Profile
 	const profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
 
 	if (!profileSwap.success)
@@ -333,7 +480,6 @@ async function GenerateSummaryAI()
 		return false;
 	}
 
-	// Prepare Scene source and prompt
 	const originalMessages = stContext.chat.slice(selection.start, selection.end + 1);
 	const sceneSource = BuildSceneSource(stContext.chat, selection.start, selection.end);
 	if (!sceneSource.ok)
@@ -353,15 +499,11 @@ async function GenerateSummaryAI()
 		return false;
 	}
 
-	// Start LLM generation asynchronously without awaiting yet
 	let genStart = await StartGenerate(stContext, promptMsg, gSettings.tokenLimit);
 
-	// create empty summary message while generation runs
 	const newSummaryMsg = await CreateEmptySummaryMessage(originalMessages, stContext);
 
-	// Delete Originals
 	stContext.chat.splice(selection.start, originalMessages.length);
-	// Insert summary message into chat and save/reload
 	stContext.chat.splice(selection.start, 0, newSummaryMsg);
 
 	const chatReload1 = await SaveAndReloadChat(stContext, "Failed to Save and Reload chat. Summary generation could not be completed. Refreshing the page is recommended.");
@@ -378,7 +520,6 @@ async function GenerateSummaryAI()
 
 	await BringIntoView(selection.start);
 
-	// Find and update the HTML element for the summary message with a loading spinner
 	{
 		const summaryMsgElement = document.querySelector(`.mes[mesid="${selection.start}"]`);
 		if (summaryMsgElement)
@@ -386,8 +527,6 @@ async function GenerateSummaryAI()
 			const mesTextElement = summaryMsgElement.querySelector(".mes_text");
 			if (mesTextElement)
 			{
-				// Create and insert loading spinner
-				// We don't need to delete the spinner as reloading the chat will destroy it for us.
 				const spinner = MakeSpinner();
 				mesTextElement.innerHTML = "";
 				mesTextElement.appendChild(spinner);
@@ -395,7 +534,6 @@ async function GenerateSummaryAI()
 		}
 	}
 
-	// Now await for the LLM response to complete
 	let genResponse = await FinishGenerate(stContext, genStart);
 
 	await PopulateSummaryMessage(stContext, stContext.chat[selection.start], genResponse.mainMsg, genResponse.reasoning);
@@ -404,7 +542,6 @@ async function GenerateSummaryAI()
 
 	ClearSelection(stContext, false);
 
-	// Save and reload to reflect the final response in the UI
 	const chatReload2 = await SaveAndReloadChat(stContext, "Failed to Save and Reload chat. Summary could not be saved. Refreshing the page is recommended.");
 
 	await SwapBackFromSummaryProfile(stContext, profileSwap);
@@ -431,7 +568,6 @@ async function GenerateSummaryManual()
 
 	icsInstance.operationLock = true;
 
-	// Prepare original messages and prompt
 	const originalMessages = stContext.chat.slice(selection.start, selection.end + 1);
 
 	const newSummaryMsg = await CreateEmptySummaryMessage(originalMessages, stContext);
@@ -441,9 +577,7 @@ async function GenerateSummaryManual()
 	newSummaryMsg.extra.model = "Inline Chronicle Scenes Extension - Manual Summary";
 	newSummaryMsg.extra.token_count = await stContext.getTokenCountAsync(newSummaryMsg.mes);
 
-	// Delete Originals
 	stContext.chat.splice(selection.start, originalMessages.length);
-	// Add Summary
 	stContext.chat.splice(selection.start, 0, newSummaryMsg);
 
 	await stContext.eventSource.emit("ICS_SummaryAdded", { msgIndex: selection.start, originalMessages: originalMessages, isManual: true, isRegenerate: false });
@@ -474,7 +608,6 @@ async function RegenerateSummary(msgIndex)
 	icsInstance.operationLock = true;
 	stContext.deactivateSendButtons();
 
-	// Swap Profile
 	const profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
 
 	if (!profileSwap.success)
@@ -497,7 +630,6 @@ async function RegenerateSummary(msgIndex)
 		return
 	}
 
-	// Start LLM generation asynchronously without awaiting yet
 	let genStart = await StartGenerate(stContext, promptMsg, gSettings.tokenLimit);
 
 	summaryMsg[kExtraDataKey][kMessageEstimatedTokenCountKey] = await Promise.all(originalMessages.map(item => stContext.getTokenCountAsync(item.mes)));
@@ -505,7 +637,6 @@ async function RegenerateSummary(msgIndex)
 	const summaryMsgElement = document.querySelector(`.mes[mesid="${msgIndex}"]`);
 	if (summaryMsgElement)
 	{
-		// Clear reasoning element to make it neater.
 		const reasoningElement = summaryMsgElement.querySelector(".mes_reasoning_details");
 		if (reasoningElement)
 			reasoningElement.remove();
@@ -513,22 +644,18 @@ async function RegenerateSummary(msgIndex)
 		const mesTextElement = summaryMsgElement.querySelector(".mes_text");
 		if (mesTextElement)
 		{
-			// Create and insert loading spinner
-			// We don't need to delete the spinner as reloading the chat will destroy it for us.
 			const spinner = MakeSpinner();
 			mesTextElement.innerHTML = "";
 			mesTextElement.appendChild(spinner);
 		}
 	}
 
-	// Now await for the LLM response to complete
 	let genResponse = await FinishGenerate(stContext, genStart);
 
 	await PopulateSummaryMessage(stContext, summaryMsg, genResponse.mainMsg, genResponse.reasoning);
 
 	await stContext.eventSource.emit("ICS_SummaryAdded", { msgIndex: msgIndex, originalMessages: originalMessages, isManual: false, isRegenerate: true });
 
-	// Save and reload to reflect the final response in the UI
 	await SaveAndReloadChat(stContext, "Failed to Save and Reload chat. New Summary could not be saved. Refreshing the page is recommended.");
 
 	await SwapBackFromSummaryProfile(stContext, profileSwap);
@@ -539,11 +666,7 @@ async function RegenerateSummary(msgIndex)
 	BringIntoView(msgIndex);
 }
 
-// =========================
-// Message Action Buttons
-// =========================
 const kMsgActionButtons = [
-	// Select Message Range End
 	{
 		className: "ics_msg_btn_selectEnd",
 		icon: "fa-arrow-right-to-bracket",
@@ -575,7 +698,6 @@ const kMsgActionButtons = [
 			return kMsgBtnColours.default;
 		}
 	},
-	// Select Message Range Start
 	{
 		className: "ics_msg_btn_selectStart",
 		icon: "fa-arrow-right-from-bracket",
@@ -607,7 +729,6 @@ const kMsgActionButtons = [
 			return kMsgBtnColours.default;
 		}
 	},
-	// Clear Selection
 	{
 		className: "ics_msg_btn_clearSel",
 		icon: "fa-broom",
@@ -639,7 +760,6 @@ const kMsgActionButtons = [
 			return canClear ? kMsgBtnColours.clearable : kMsgBtnColours.default;
 		}
 	},
-	// Summarise Selected Range - LLM
 	{
 		className: "ics_msg_btn_summarise",
 		icon: "fa-robot",
@@ -665,7 +785,6 @@ const kMsgActionButtons = [
 			return valid ? kMsgBtnColours.selected : kMsgBtnColours.default;
 		}
 	},
-	// Summarise Selected Range - Manual
 	{
 		className: "ics_msg_btn_summarise_manual",
 		icon: "fa-user-tag",
@@ -693,11 +812,7 @@ const kMsgActionButtons = [
 	},
 ];
 
-// =========================
-// Header Buttons
-// =========================
 const kHeaderButtons = [
-	// Restore Original Messages
 	{
 		className: "ics_hrd_btn_restore",
 		icon: "fa-file-arrow-up",
@@ -718,11 +833,8 @@ const kHeaderButtons = [
 
 			const summaryMsg = GetMessageByIndex(msgIndex, stContext);
 
-			// Technically this being false should be an error, since we shouldn't be able to click restore
-			// on a message that doesn't have Original Messages.
 			if (HasOriginalMessages(summaryMsg))
 			{
-				// TODO: move this into a separate function
 				let originals = summaryMsg[kExtraDataKey][kOriginalMessagesKey];
 
 				stContext.chat.splice(msgIndex + 1, 0, ...originals);
@@ -741,7 +853,6 @@ const kHeaderButtons = [
 			BringIntoView(msgIndex);
 		}
 	},
-	// Regenerate
 	{
 		className: "ics_hdr_btn_regenerate",
 		icon: "fa-robot",
@@ -754,9 +865,6 @@ const kHeaderButtons = [
 	},
 ];
 
-// =========================
-// Message Action Button Rendering
-// =========================
 function RefreshAllMessageButtons()
 {
 	document.querySelectorAll(".mes").forEach(node =>
@@ -790,23 +898,13 @@ function RefreshMessageElements(messageDiv, msgIndex)
 	{
 		if (existingOrigMsgDiv)
 		{
-			// This is a strange one, for some reason we can end up with a div with a wrong `mesid`
-			// And just deleting the existing one seems fine too as the refresh is actually called twice
-			// I'm guessing one call might be manual, the other caused by the observer?
-
-			// In any case, I think chat refresh may not destroy all ofthe chat message html elements
-			// so some retain the original message blocks
-
-			// We do a few sanity checks and delete the blocks if they're invalid
-
-			// Ensure the correct ID
+			// Refresh can leave nested markup for another message index.
 			if (existingOrigMsgDiv.getAttribute("mesid") != msgIndex)
 			{
 				existingOrigMsgDiv.remove();
 				return;
 			}
 
-			// Ensure correct message count
 			const containerElement = messageDiv.querySelector(".ics_messages_container_root");
 			if (containerElement)
 			{
@@ -828,12 +926,6 @@ function RefreshMessageElements(messageDiv, msgIndex)
 			messageDiv.querySelector(".mes_block")?.appendChild(newOrigMsgDiv);
 		}
 
-		// Remove swipe button on Summaries as swiping on a summary would likely break stuff
-		/* Revert for now, apparently causes issues on mobile?
-		const swipeButton = messageDiv.querySelector(".swipeRightBlock");
-		if (swipeButton)
-			swipeButton.remove();
-		*/
 	}
 	else if (existingOrigMsgDiv)
 	{
@@ -841,9 +933,6 @@ function RefreshMessageElements(messageDiv, msgIndex)
 	}
 }
 
-// =========================
-// Original Message Display Handling
-// =========================
 function GetMessageFromPath(path, stContext)
 {
 	if (!Array.isArray(path) || path.length === 0)
@@ -880,7 +969,6 @@ function CreateOriginalMessagesContainer(msgIndex, msgObject, depth = 0, path = 
 	containerRoot.style.borderLeft = `2px solid ${GetDepthColour(depth)}`;
 	containerRoot.style.paddingLeft = "2px";
 
-	// Header (flex with label on left and expand icon on right)
 	const containerHeader = document.createElement("div");
 	containerHeader.className = "ics_msg_container_header";
 	containerHeader.setAttribute("ics-msg-depth", depth);
@@ -929,12 +1017,10 @@ function CreateOriginalMessagesContainer(msgIndex, msgObject, depth = 0, path = 
 	containerHeader.appendChild(headerLabel);
 	containerHeader.appendChild(expandIcon);
 
-	// Contents - Empty by default, filled in when expanding
 	const containerContents = document.createElement("div");
 	containerContents.className = "ics_msg_container_contents";
 	containerContents.setAttribute("ics-msg-depth", depth);
 
-	// Add to root
 	containerRoot.appendChild(containerHeader);
 	containerRoot.appendChild(containerContents);
 
@@ -950,17 +1036,14 @@ function OrigMsgHeaderSeparator(depth)
 
 function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, path = [])
 {
-	// Main Element
 	const messageRoot = document.createElement("div");
 	messageRoot.className = "ics_original_message";
 	messageRoot.style.border = `1px solid ${GetDepthColourWithAlpha(depth, 0.22)}`;
 
-	// Header
 	const headerRow = document.createElement("div");
 	headerRow.className = "ics_original_message_header flex-container";
 	messageRoot.appendChild(headerRow);
 
-	// Avatar Image
 	if (!power_user.hideChatAvatars_enabled)
 	{
 		const avatarImg = document.createElement("img");
@@ -985,7 +1068,6 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 		headerRow.appendChild(OrigMsgHeaderSeparator(depth));
 	}
 
-	// Message Index
 	const msgIndexElem = document.createElement("div");
 	msgIndexElem.className = "mesIDDisplay";
 	msgIndexElem.textContent = `#${msgIndex}`;
@@ -993,7 +1075,6 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 
 	headerRow.appendChild(OrigMsgHeaderSeparator(depth));
 
-	// Characetr Name
 	const nameSpan = document.createElement("span");
 	nameSpan.className = "name_text";
 	nameSpan.textContent = msgObject.name || "Unknown";
@@ -1001,7 +1082,6 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 
 	headerRow.appendChild(OrigMsgHeaderSeparator(depth));
 
-	// Token Counter
 	if (power_user.message_token_count_enabled)
 	{
 		const tokenDisp = document.createElement("div");
@@ -1012,7 +1092,6 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 		headerRow.appendChild(OrigMsgHeaderSeparator(depth));
 	}
 
-	// Timestamp
 	if (power_user.timestamps_enabled)
 	{
 		const timestamp = document.createElement("div");
@@ -1024,12 +1103,10 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 		headerRow.appendChild(OrigMsgHeaderSeparator(depth));
 	}
 
-	// Messae Contents
 	const contentDiv = document.createElement("div");
 	contentDiv.className = "ics_mes_text";
 	messageRoot.appendChild(contentDiv);
 
-	// Check if there are images
 	if (Array.isArray(msgObject.extra?.media) && msgObject.extra.media.length > 0)
 	{
 		const mediaArray = msgObject.extra.media;
@@ -1050,7 +1127,6 @@ function CreateOriginalMessageBody(msgIndex, msgObject, stContext, depth = 0, pa
 		contentDiv.innerHTML = stContext.messageFormatting(msgObject.mes || "(empty message)", msgObject.name || "Unknown", msgObject.is_system, msgObject.is_user, 0);
 	}
 
-	// Add any child messages
 	if (HasOriginalMessages(msgObject))
 	{
 		messageRoot.appendChild(CreateOriginalMessagesContainer(msgIndex, msgObject, depth + 1, path));
@@ -1115,12 +1191,8 @@ function HandleMessagesHeaderClick(containerHeaderDiv)
 	}
 }
 
-// =========================
-// Event Handlers
-// =========================
 function MainClickHandler(e)
 {
-	// Header Buttons
 	for (const def of kHeaderButtons)
 	{
 		const btn = e.target.closest("." + def.className);
@@ -1135,7 +1207,6 @@ function MainClickHandler(e)
 		}
 	}
 
-	// Header Click
 	const containerHeaderDiv = e.target.closest(".ics_msg_container_header");
 	if (containerHeaderDiv)
 	{
@@ -1143,7 +1214,6 @@ function MainClickHandler(e)
 		return;
 	}
 
-	// Message Action Buttons
 	const btn = e.target.closest(".mes_button");
 	if (!btn)
 		return;
@@ -1211,9 +1281,6 @@ async function OnMessageEdited(data)
 		msg.extra.token_count = await stContext.getTokenCountAsync(msg.mes);
 }
 
-// =========================
-// Slash Command Handling
-// =========================
 async function SummariseCommand(namedArgs, unnamedArgs)
 {
 	const stContext = SillyTavern.getContext();
@@ -1416,9 +1483,6 @@ async function Experiment2(namedArgs, unnamedArgs)
 	return "";
 }
 
-// =========================
-// Initialise
-// =========================
 jQuery(async () =>
 {
 	const stContext = SillyTavern.getContext();
@@ -1426,7 +1490,6 @@ jQuery(async () =>
 
 	await LoadSettings(stContext);
 
-	// Setup Settings Menu
 	const settingsHtml = await $.get(kSettingsFile);
 
 	const $extensions = $("#extensions_settings");
@@ -1436,16 +1499,13 @@ jQuery(async () =>
 	else
 		$extensions.append(settingsHtml);
 
-	// Fill In setting values
 	await UpdateSettingsUI();
 
 	SetupOnSettingChangeEvents();
 
-	// Message Action Buttons
 	const templateContainer = document.querySelector("#message_template .mes_buttons .extraMesButtons");
 	if (templateContainer)
 	{
-		// Prepend buttons, this will result in reverse ordering, but it will be to the left of the button list.
 		kMsgActionButtons.forEach(def =>
 		{
 			if (templateContainer.querySelector("." + def.className))

@@ -1,47 +1,9 @@
-// SillyTavern - Inline Chronicle Scenes Extension - Scene Generation
-
-// =========================
-// Constants
-// =========================
-
-// =========================
-// Includes/API/Globals
-// =========================
-
 import { getRegexedString, regex_placement } from "../../../extensions/regex/engine.js";
 import { extractReasoningFromData } from '../../../../scripts/reasoning.js';
 import { sendOpenAIRequest } from '../../../../scripts/openai.js';
 import { amount_gen, createRawPrompt } from "../../../../script.js";
 import { generateTextGenWithStreaming, getTextGenGenerationData } from '../../../../scripts/textgen-settings.js';
 import { BuildSceneSource, BuildLegacySummarySource } from './scene-source.js';
-
-/*
-import
-{
-	generateKoboldWithStreaming,
-	kai_settings,
-	loadKoboldSettings,
-	getKoboldGenerationData,
-	kai_flags,
-	koboldai_settings,
-	koboldai_setting_names,
-	initKoboldSettings,
-} from '../../../../scripts/kai-settings.js';
-
-import
-{
-	generateNovelWithStreaming,
-	getNovelGenerationData,
-	getKayraMaxContextTokens,
-	loadNovelSettings,
-	nai_settings,
-	adjustNovelInstructionPrompt,
-	parseNovelAILogprobs,
-	novelai_settings,
-	novelai_setting_names,
-	initNovelAISettings,
-} from './scripts/nai-settings.js';
- */
 
 import
 {
@@ -51,24 +13,8 @@ import
 	SafeJsonStringify,
 } from './common.js';
 
-// Re-export so the orchestrator feeds the same prepared source to both
-// prompt and fingerprint.
 export { BuildSceneSource } from './scene-source.js';
 
-// =========================
-// Summary Generation Main
-// =========================
-
-/**
- * Build the prompt from a PREPARED Scene source (scene-source.js).
- * The source is passed through verbatim: no second filtering.
- * @param {number} msgIndex - Summary position index (unused by Chronicle flow).
- * @param {number} numMsgAfterSummary - Messages after the summary position.
- * @param {Array<object>} sceneSource - Prepared source from BuildSceneSource.
- * @param {object} stContext - SillyTavern context.
- * @param {object} icsSettings - Extension settings.
- * @returns {Promise<object>} { promptOk, promptMsg, promptError }.
- */
 export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSource, stContext, icsSettings)
 {
 	const icsInstance = GetICSInstance();
@@ -84,23 +30,18 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSourc
 	const maxPromptSize = ctxSize - resSize;
 	let remainingSize = maxPromptSize;
 
-	// Generate Summary Prompt
-
-	// Add Main Prompt
 	const mainPromptMsg = {
 		content: icsSettings.startPrompt + "\n" + icsSettings.historicalContextStartMarker,
 		role: "user" };
 	const startPromptTokenCount = await stContext.getTokenCountAsync(mainPromptMsg.content);
 	remainingSize -= startPromptTokenCount;
 
-	// Setup Mid-Prompt
 	const midPromptMsg = {
 		content: icsSettings.historicalContextEndMarker + "\n" + ((icsSettings.midPrompt !== "") ? "\n" + icsSettings.midPrompt : "") + "\n" + icsSettings.summariseStartMarker,
 		role: "user" };
 	const midPromptToekenCount = await stContext.getTokenCountAsync(midPromptMsg.content);
 	remainingSize -= midPromptToekenCount;
 
-	// Setup End-Prompt
 	const endPromptMsg = {
 		content: icsSettings.summariseEndMarker + ((icsSettings.endPrompt !== "") ? "\n" + icsSettings.endPrompt : ""),
 		role: "user" };
@@ -109,7 +50,6 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSourc
 
 	const instructionTokenTotal = startPromptTokenCount + midPromptToekenCount + endPromptTokenCount;
 
-	// Check if Prompt fits
 	if (remainingSize < 0)
 		return {
 			promptOk: false,
@@ -121,7 +61,6 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSourc
 				+ ";\nTotal: " + (resSize + instructionTokenTotal) + " of " + ctxSize + " context."
 		};
 
-	// - Content to Summarise (prepared Scene source, used verbatim)
 	let summariseMsg = [];
 	let messagesToSummariseTokenCount = 0;
 
@@ -148,7 +87,6 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSourc
 				+ ";\nTotal: " + (resSize + instructionTokenTotal + messagesToSummariseTokenCount) + " of " + ctxSize + " context."
 		};
 
-	// Historic Context
 	let historicalMsg = [];
 
 	let historicContex = "";
@@ -186,7 +124,6 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSourc
 					historicContex = msgText + historicContex;
 					historicalMsg.unshift({ content: msgText, role: msg.is_user ? "user" : "assistant" });
 				}
-				// Context too full
 				else
 				{
 					break;
@@ -195,10 +132,8 @@ export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSourc
 		}
 	}
 
-	// Combine all parts
 	let summaryPromptMessages = [mainPromptMsg, ...historicalMsg, midPromptMsg, ...summariseMsg, endPromptMsg];
 
-	// Finalize
 	if (!icsSettings.useMultiMessage)
 	{
 		const singleStr = summaryPromptMessages.map(msg => msg.content).join("\n");
@@ -223,7 +158,6 @@ export async function StartGenerate(stContext, promptMsg, responseTokenLimit = 0
 	{
 		if (stContext.mainApi == "openai" && stContext.chatCompletionSettings.stream_openai)
 		{
-			// Save and overwrite token limit
 			if (responseTokenLimit > 0)
 			{
 				oldMaxTokens = stContext.chatCompletionSettings.openai_max_tokens;
@@ -240,36 +174,6 @@ export async function StartGenerate(stContext, promptMsg, responseTokenLimit = 0
 			let promptParams = await getTextGenGenerationData(rawPrompt, (responseTokenLimit > 0) ? responseTokenLimit : amount_gen, false, false, null, "normal");
 			queryFuture = generateTextGenWithStreaming(promptParams, abortCtrl.signal);
 		}
-		// For other APIs, code taken from various ST scripts, incomplete and untested.
-		// Not sure how generateData maps to what generateKoboldWithStreaming/generateNovelWithStreaming expect
-		/*else if ((stContext.mainApi == "kobold" || stContext.mainApi == "koboldhorde") && kai_settings.streaming_kobold)
-		{
-			/*
-			if (kai_settings.preset_settings === 'gui')
-			{
-				generateData = { prompt: prompt, gui_settings: true, max_length: amount_gen, max_context_length: max_context, api_server: kai_settings.api_server };
-			}
-			else
-			{
-				const isHorde = api === 'koboldhorde';
-				const koboldSettings = koboldai_settings[koboldai_setting_names[kai_settings.preset_settings]];
-				generateData = getKoboldGenerationData(prompt.toString(), koboldSettings, amount_gen, max_context, isHorde, 'quiet');
-			}
-			* /
-
-			let promptParams = null;
-			queryFuture = generateKoboldWithStreaming(promptParams, abortCtrl.signal);
-		}
-		else if (stContext.mainApi == "novel" && novelai_settings.streaming_novel)
-		{
-			/*
-			const novelSettings = novelai_settings[novelai_setting_names[nai_settings.preset_settings_novel]];
-			generateData = getNovelGenerationData(prompt, novelSettings, amount_gen, false, false, null, 'quiet');
-			* /
-
-			let promptParams = null;
-			queryFuture = generateNovelWithStreaming(promptParams, streamingProcessor.abortController.signal);
-		}*/
 		else
 		{
 			let promptParams = { prompt: promptMsg.map(msg => msg.content).join("\n") };
@@ -304,7 +208,6 @@ export async function FinishGenerate(stContext, genStart)
 		if (typeof response === 'function') // Streaming Request
 		{
 			let latestData = {};
-			// Copied from another ST script, no idea how this actually is suppoed to work, but just updating till the loop exits seems to work.
 			for await (const chunk of response())
 			{
 				latestData = chunk;
@@ -327,7 +230,6 @@ export async function FinishGenerate(stContext, genStart)
 		isOk = false;
 	}
 
-	// Restore token limit
 	if (stContext.mainApi == "openai" && genStart.maxResponseTokens > 0)
 	{
 		stContext.chatCompletionSettings.openai_max_tokens = genStart.maxResponseTokens;
