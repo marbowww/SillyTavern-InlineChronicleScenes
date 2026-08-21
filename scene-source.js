@@ -75,28 +75,3 @@ export function IsPreparedGhosted(msg)
 {
 	return msg?.isGhosted === true;
 }
-
-export async function BuildLegacySummarySource(originalMessages, numMsgAfterSummary, stContext, icsInstance, icsSettings, getRegexedString, regexPlacement)
-{
-	const source = [];
-	for (const [index, msg] of originalMessages.entries())
-	{
-		const localDepth = originalMessages.length - index - 1 + numMsgAfterSummary;
-		if (!msg.is_system)
-		{
-			let msgText = msg.mes.trim();
-			if (icsInstance.regexEnabled && icsSettings.regexPreGenerate)
-			{
-				msgText = getRegexedString(msgText,
-					msg.is_user ? regexPlacement.USER_INPUT : regexPlacement.AI_OUTPUT,
-					{ isPrompt: true, isEdit: false, depth: localDepth });
-			}
-
-			if (msgText.length > 0)
-			{
-				source.push({ content: msgText, role: msg.is_user ? "user" : "assistant" });
-			}
-		}
-	}
-	return source;
-}

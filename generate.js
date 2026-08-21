@@ -3,7 +3,7 @@ import { extractReasoningFromData } from '../../../../scripts/reasoning.js';
 import { sendOpenAIRequest } from '../../../../scripts/openai.js';
 import { amount_gen, createRawPrompt } from "../../../../script.js";
 import { generateTextGenWithStreaming, getTextGenGenerationData } from '../../../../scripts/textgen-settings.js';
-import { BuildSceneSource, BuildLegacySummarySource } from './scene-source.js';
+import { BuildSceneSource } from './scene-source.js';
 
 import
 {
@@ -13,7 +13,7 @@ import
 	SafeJsonStringify,
 } from './common.js';
 
-export { BuildSceneSource, BuildLegacySummarySource } from './scene-source.js';
+export { BuildSceneSource } from './scene-source.js';
 
 export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSource, stContext, icsSettings)
 {
