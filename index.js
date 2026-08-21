@@ -5,9 +5,6 @@ const kMsgBtnColours = {
 	clearable: "#2196F3",
 };
 
-import { getGeneratingApi, getGeneratingModel } from "../../../../script.js";
-import { getMessageTimeStamp } from '../../../../scripts/RossAscends-mods.js';
-
 import
 {
 	kSettingsFile,
@@ -52,24 +49,6 @@ import { ComputeFingerprint } from './fingerprint.js'
 
 console.log("[ICS] Module loaded");
 
-async function SaveAndReloadChat(stContext, errorMsg = null)
-{
-	try
-	{
-		await stContext.saveChat();
-		await stContext.reloadCurrentChat();
-	}
-	catch (e)
-	{
-		if (errorMsg)
-			ShowError(errorMsg);
-
-		return false;
-	}
-
-	return true;
-}
-
 function GetSelection(stContext)
 {
 	if (!stContext.chatMetadata.ics_selection)
@@ -97,18 +76,6 @@ function IsValidRangeSelection(selection)
 	return selection.start !== null
 		&& selection.end !== null
 		&& (selection.end - selection.start) >= 1;
-}
-
-async function BringIntoView(msgIndex)
-{
-	if (!gSettings.autoScroll)
-		return;
-
-	// The ST scroll command is not reliable without a short delay.
-	await Sleep(100);
-
-	const stContext = SillyTavern.getContext();
-	await stContext.executeSlashCommandsWithOptions(`/chat-scrollto ${msgIndex}`);
 }
 
 async function SwapToSummaryProfile(stContext, icsInstance)
@@ -235,24 +202,34 @@ async function CreateScene(action = "ask")
 		{
 			cleanup();
 
-			const overwrite = await stContext.Popup.show.confirm(
-				"This range matches an existing Scene. Overwrite it?",
+			// Popup.show.confirm is binary-only; a three-way choice needs
+			// customButtons with distinct POPUP_RESULT values.
+			const { Popup, POPUP_TYPE, POPUP_RESULT } = await import("../../../popup.js");
+			const choicePopup = new Popup(
+				"This range matches an existing Scene. Overwrite it, or create a new Entry?",
+				POPUP_TYPE.TEXT,
 				"",
-				{ okButton: "Overwrite", cancelButton: "Cancel" });
+				{
+					okButton: false,
+					cancelButton: "Cancel",
+					customButtons: [
+						{ text: "Overwrite", result: POPUP_RESULT.CUSTOM1, appendAtEnd: true },
+						{ text: "Create New Entry", result: POPUP_RESULT.CUSTOM2, appendAtEnd: true },
+					],
+				});
+			const choice = await choicePopup.show();
 
-			if (overwrite)
+			if (choice === POPUP_RESULT.CUSTOM1)
 			{
 				await CreateScene("overwrite");
 				return true;
 			}
 
-			const createNewEntry = await stContext.Popup.show.confirm(
-				"Create a new Entry instead?",
-				"",
-				{ okButton: "Create New Entry", cancelButton: "Cancel" });
-
-			if (createNewEntry)
+			if (choice === POPUP_RESULT.CUSTOM2)
+			{
 				await CreateScene("create");
+				return true;
+			}
 
 			return true;
 		}

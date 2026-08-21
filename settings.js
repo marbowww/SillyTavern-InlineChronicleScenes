@@ -17,13 +17,9 @@ const kDefaultSettings = Object.freeze({
 	profileName: "<None>",
 	useDifferentApiPreset: false,
 	apiPresets: {},
-	autoScroll: true,
 	regexPreGenerate: false,
 	regexPostGenerate: false,
 	useMultiMessage: false,
-	summaryNameMode: "custom",
-	summaryName: "Summary",
-	doLegacyRecovery: true,
 });
 
 // =========================
@@ -190,9 +186,6 @@ export function OnSettingChanged(event)
 				gSettings.apiPresets[apiMode] = val;
 			}
 			break;
-		case "ics_setting_auto_scroll":
-			gSettings.autoScroll = event.target.checked;
-			break;
 		case "ics_setting_enable_regex_pre_generate":
 			gSettings.regexPreGenerate = event.target.checked;
 			break;
@@ -201,21 +194,6 @@ export function OnSettingChanged(event)
 			break;
 		case "ics_setting_enable_multi_msg_prompt":
 			gSettings.useMultiMessage = event.target.checked;
-			break;
-		case "ics_setting_smr_name_mode_user":
-		case "ics_setting_smr_name_mode_char":
-		case "ics_setting_smr_name_mode_custom":
-			{
-				const selected = document.querySelector('input[name="ics_setting_radio_smr_name"]:checked');
-				if (selected)
-					gSettings.summaryNameMode = selected.value;
-			}
-			break;
-		case "ics_setting_smr_name_custom_val":
-			gSettings.summaryName = val;
-			break;
-		case "ics_setting_do_legacy_recovery":
-			gSettings.doLegacyRecovery = event.target.checked;
 			break;
 		default:
 			return; // unknown setting
@@ -381,18 +359,11 @@ export async function UpdateSettingsUI()
 	$("#ics_setting_prompt_mid").val(gSettings.midPrompt);
 	$("#ics_setting_prompt_end").val(gSettings.endPrompt);
 	$("#ics_setting_token_limit").val(gSettings.tokenLimit);
-	$("#ics_setting_smr_name_custom_val").val(gSettings.summaryName);
-	$("#ics_setting_auto_scroll").prop("checked", gSettings.autoScroll);
 	$("#ics_setting_enable_regex_pre_generate").prop("checked", gSettings.regexPreGenerate);
 	$("#ics_setting_enable_regex_post_generate").prop("checked", gSettings.regexPostGenerate);
 	$("#ics_setting_enable_multi_msg_prompt").prop("checked", gSettings.useMultiMessage);
 	$("#ics_setting_use_different_profile").prop("checked", gSettings.useDifferentProfile);
 	$("#ics_setting_use_specified_api_preset").prop("checked", gSettings.useDifferentApiPreset);
-	$("#ics_setting_do_legacy_recovery").prop("checked", gSettings.doLegacyRecovery);
-
-	const radio = document.querySelector(`input[name="ics_setting_radio_smr_name"][value="${gSettings.summaryNameMode}"]`);
-	if (radio)
-		radio.checked = true;
 
 	const spDropdown = $("#ics_setting_sp_combo");
 	if (spDropdown && spDropdown.length)
@@ -568,16 +539,11 @@ export function SetupOnSettingChangeEvents()
 	$("#ics_setting_prompt_main").on("input", Debounce(OnSettingChanged, 500));
 	$("#ics_setting_prompt_mid").on("input", Debounce(OnSettingChanged, 500));
 	$("#ics_setting_prompt_end").on("input", Debounce(OnSettingChanged, 500));
-	$("#ics_setting_smr_name_custom_val").on("input", Debounce(OnSettingChanged, 500));
 	$("#ics_setting_token_limit").on("input", OnSettingChanged);
 	$("#ics_setting_use_different_profile").on("change", OnSettingChanged);
 	$("#ics_setting_connection_profile").on("input", OnSettingChanged);
 	$("#ics_setting_use_specified_api_preset").on("change", OnSettingChanged);
 	$("#ics_setting_chat_completion_preset").on("input", OnSettingChanged);
-	$("#ics_setting_smr_name_mode_user").on("change", OnSettingChanged);
-	$("#ics_setting_smr_name_mode_char").on("change", OnSettingChanged);
-	$("#ics_setting_smr_name_mode_custom").on("change", OnSettingChanged);
-	$("#ics_setting_auto_scroll").on("change", OnSettingChanged);
 	$("#ics_setting_enable_regex_pre_generate").on("change", OnSettingChanged);
 	$("#ics_setting_enable_regex_post_generate").on("change", OnSettingChanged);
 	$("#ics_setting_enable_multi_msg_prompt").on("change", OnSettingChanged);
