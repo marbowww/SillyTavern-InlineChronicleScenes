@@ -13,7 +13,7 @@ import
 	SafeJsonStringify,
 } from './common.js';
 
-export { BuildSceneSource } from './scene-source.js';
+export { BuildSceneSource, BuildLegacySummarySource } from './scene-source.js';
 
 export async function MakeSummaryPrompt(msgIndex, numMsgAfterSummary, sceneSource, stContext, icsSettings)
 {
