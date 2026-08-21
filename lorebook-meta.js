@@ -50,25 +50,7 @@ export function findChronicleEntry(lorebookData, entryUid)
 	return null;
 }
 
-export function computeNextSceneNumber(lorebookData)
-{
-	const entries = lorebookData?.entries;
-	if (!entries || typeof entries !== "object")
-		return 1;
-
-	let max = 0;
-	for (const entry of Object.values(entries))
-	{
-		if (!isChronicleEntry(entry))
-			continue;
-		const n = Number(entry?.[kChronicleMarker]?.sceneNumber);
-		if (Number.isFinite(n) && n > max)
-			max = n;
-	}
-	return max + 1;
-}
-
-export function decideSceneAction({ lorebookData, existingRecord, confirmOverwrite })
+export function decideSceneAction({ lorebookData, existingRecord, confirmOverwrite, createNewEntry = false })
 {
 	if (existingRecord)
 	{
@@ -86,6 +68,9 @@ export function decideSceneAction({ lorebookData, existingRecord, confirmOverwri
 			}
 			return { action: "create" };
 		}
+
+		if (createNewEntry)
+			return { action: "create" };
 
 		if (!confirmOverwrite)
 			return { action: "await_confirmation" };

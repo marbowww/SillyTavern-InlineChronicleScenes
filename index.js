@@ -62,13 +62,14 @@ import
 	commitSceneEntry,
 	saveDisabledDraft,
 	getChronicleMetadata,
-	computeNextSceneNumber,
 	decideSceneAction,
 	ChronicleLorebookError,
 	kChronicleErrorCodes,
 } from './lorebook.js'
 
 import { ComputeFingerprint } from './fingerprint.js'
+
+console.log("[ICS] Module loaded");
 
 function GetDepthColour(depth)
 {
@@ -297,7 +298,7 @@ async function PopulateSummaryMessage(stContext, summaryMsg, msgText, msgReasoni
 	summaryMsg.extra.token_count = await stContext.getTokenCountAsync(summaryMsg.mes);
 }
 
-async function CreateScene(confirmOverwrite = false)
+async function CreateScene(action = "ask")
 {
 	let stContext = SillyTavern.getContext();
 	const selection = GetSelection(stContext);
@@ -333,13 +334,6 @@ async function CreateScene(confirmOverwrite = false)
 
 		const target = await loadTargetLorebook(stContext);
 
-		profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
-		if (!profileSwap.success)
-		{
-			cleanup();
-			return false;
-		}
-
 		const existingRecord = getChronicleMetadata(stContext).find(rec =>
 			rec.lorebookName === target.lorebookName
 			&& rec.entryUid !== null && rec.entryUid !== undefined
@@ -350,35 +344,58 @@ async function CreateScene(confirmOverwrite = false)
 		const decision = decideSceneAction({
 			lorebookData: target.lorebookData,
 			existingRecord: existingRecord ?? null,
-			confirmOverwrite,
+			confirmOverwrite: action === "overwrite",
+			createNewEntry: action === "create",
 		});
 
 		let entry = null;
 		if (decision.action === "error")
 		{
 			ShowError(decision.message);
-			await SwapBackFromSummaryProfile(stContext, profileSwap);
 			cleanup();
 			return false;
 		}
 		else if (decision.action === "await_confirmation")
 		{
-			ShowWarning("This range matches an existing Scene. Run again with confirmation to overwrite.");
-			await SwapBackFromSummaryProfile(stContext, profileSwap);
 			cleanup();
-			return false;
+
+			const overwrite = await stContext.Popup.show.confirm(
+				"This range matches an existing Scene. Overwrite it?",
+				"",
+				{ okButton: "Overwrite", cancelButton: "Cancel" });
+
+			if (overwrite)
+			{
+				await CreateScene("overwrite");
+				return true;
+			}
+
+			const createNewEntry = await stContext.Popup.show.confirm(
+				"Create a new Entry instead?",
+				"",
+				{ okButton: "Create New Entry", cancelButton: "Cancel" });
+
+			if (createNewEntry)
+				await CreateScene("create");
+
+			return true;
 		}
 		else if (decision.action === "overwrite")
 		{
 			entry = decision.entry;
 		}
 
-		const sceneNumber = computeNextSceneNumber(target.lorebookData);
+		profileSwap = await SwapToSummaryProfile(stContext, icsInstance);
+		if (!profileSwap.success)
+		{
+			cleanup();
+			return false;
+		}
+
 		const sourceMetadata = {
 			start: selection.start,
 			end: selection.end,
 			fingerprint,
-			sceneNumber,
 		};
 
 		if (!entry)
@@ -408,14 +425,14 @@ async function CreateScene(confirmOverwrite = false)
 			return false;
 		}
 
-		const title = `Scene ${sceneNumber}: ${genResponse.mainMsg.trim().split("\n")[0].slice(0, 60)}`;
+		const title = genResponse.mainMsg.trim().split("\n")[0].slice(0, 60) || "Untitled Scene";
 		await commitSceneEntry(stContext, target, entry, {
 			title,
 			content: genResponse.mainMsg,
 			start: selection.start,
 			end: selection.end,
 			fingerprint,
-		}, sceneNumber);
+		});
 
 		await stContext.eventSource.emit("ICS_SceneCreated", {
 			lorebookName: target.lorebookName,
@@ -423,7 +440,6 @@ async function CreateScene(confirmOverwrite = false)
 			start: selection.start,
 			end: selection.end,
 			fingerprint,
-			sceneNumber,
 		});
 
 		ClearSelection(stContext, false);
@@ -618,7 +634,6 @@ async function RegenerateSummary(msgIndex)
 	}
 
 	const originalMessages = summaryMsg[kExtraDataKey][kOriginalMessagesKey];
-	const icsInstance = GetICSInstance();
 	const legacySource = await BuildLegacySummarySource(originalMessages, stContext.chat.length - (msgIndex + 1), stContext, icsInstance, gSettings, getRegexedString, regex_placement);
 	const { promptOk, promptMsg, promptError } = await MakeSummaryPrompt(msgIndex, stContext.chat.length - (msgIndex + 1), legacySource, stContext, gSettings);
 
@@ -763,7 +778,7 @@ const kMsgActionButtons = [
 	{
 		className: "ics_msg_btn_summarise",
 		icon: "fa-robot",
-		title: "Summarise (AI)",
+		title: "Summarise (AI) [Legacy]",
 
 		ShowCondition(msgIndex)
 		{
@@ -786,9 +801,34 @@ const kMsgActionButtons = [
 		}
 	},
 	{
+		className: "ics_msg_btn_createScene",
+		icon: "fa-book-bookmark",
+		title: "Create Scene",
+
+		ShowCondition(msgIndex)
+		{
+			const stContext = SillyTavern.getContext();
+			const selection = GetSelection(stContext);
+			return IsMsgInRange(msgIndex, selection);
+		},
+
+		async OnClick(msgIndex)
+		{
+			await CreateScene(false);
+		},
+
+		GetColor(msgIndex)
+		{
+			const stContext = SillyTavern.getContext();
+			const selection = GetSelection(stContext);
+			const valid = selection.start !== null && selection.end !== null && selection.end > selection.start;
+			return valid ? kMsgBtnColours.selected : kMsgBtnColours.default;
+		}
+	},
+	{
 		className: "ics_msg_btn_summarise_manual",
 		icon: "fa-user-tag",
-		title: "Summarise (Manual)",
+		title: "Summarise (Manual) [Legacy]",
 
 		ShowCondition(msgIndex)
 		{
@@ -1306,6 +1346,27 @@ async function SummariseCommand(namedArgs, unnamedArgs)
 	return "";
 }
 
+async function CreateSceneCommand(namedArgs, unnamedArgs)
+{
+	const stContext = SillyTavern.getContext();
+	const selection = GetSelection(stContext);
+
+	const idParams = String(unnamedArgs).split(' ');
+
+	selection.start = idParams[0] ? Math.max(0, parseInt(idParams[0], 10)) : null;
+	selection.end = idParams[1] ? Math.min(parseInt(idParams[1], 10), stContext.chat.length - 1) : null;
+
+	if (!IsValidRangeSelection(selection))
+	{
+		toastr.error("[ICS] Invalid message range: " + String(selection.start) + " - " + String(selection.end));
+		ClearSelection(stContext);
+		return "";
+	}
+
+	await CreateScene(false);
+	return "";
+}
+
 async function RestoreCommand(namedArgs, unnamedArgs)
 {
 	const idParams = String(unnamedArgs).split(' ');
@@ -1483,14 +1544,21 @@ async function Experiment2(namedArgs, unnamedArgs)
 	return "";
 }
 
-jQuery(async () =>
+async function InitializeExtension()
 {
 	const stContext = SillyTavern.getContext();
 	const icsInstance = GetICSInstance();
+	console.log("[ICS] Initialization started", {
+		chatLength: stContext?.chat?.length ?? null,
+		mainApi: stContext?.mainApi ?? null,
+		hasChatMetadata: !!stContext?.chatMetadata,
+	});
 
 	await LoadSettings(stContext);
+	console.log("[ICS] Initialization step complete: settings loaded");
 
 	const settingsHtml = await $.get(kSettingsFile);
+	console.log("[ICS] Initialization step complete: settings HTML loaded");
 
 	const $extensions = $("#extensions_settings");
 	const $existing = $extensions.find(".inline-chronicle-settings");
@@ -1500,8 +1568,10 @@ jQuery(async () =>
 		$extensions.append(settingsHtml);
 
 	await UpdateSettingsUI();
+	console.log("[ICS] Initialization step complete: settings UI updated");
 
 	SetupOnSettingChangeEvents();
+	console.log("[ICS] Initialization step complete: settings events registered");
 
 	const templateContainer = document.querySelector("#message_template .mes_buttons .extraMesButtons");
 	if (templateContainer)
@@ -1519,6 +1589,7 @@ jQuery(async () =>
 
 			templateContainer.prepend(btn);
 		});
+		console.log("[ICS] Initialization step complete: message buttons registered");
 	}
 	else
 	{
@@ -1549,6 +1620,7 @@ jQuery(async () =>
 		});
 
 		icsInstance.chatObs.observe(chatContainer, { childList: true, subtree: true });
+		console.log("[ICS] Initialization step complete: chat observer registered");
 	}
 	else
 	{
@@ -1572,9 +1644,11 @@ jQuery(async () =>
 			icsInstance[flagName] = true;
 		}
 	}
+	console.log("[ICS] Initialization step complete: SillyTavern events registered");
 
 	document.removeEventListener("click", MainClickHandler);
 	document.addEventListener("click", MainClickHandler);
+	console.log("[ICS] Initialization step complete: click handler registered");
 
 	stContext.SlashCommandParser.addCommandObject(stContext.SlashCommand.fromProps({
 		name: "ics-summarise",
@@ -1607,6 +1681,32 @@ jQuery(async () =>
 			<strong>Examples:</strong>
 			<pre><code class="language-stscript">/ics-summarise 8 16</code></pre>
 			<pre><code class="language-stscript">/ics-summarise manual=true 10 20</code></pre>
+		</div>
+		`
+	}));
+
+	stContext.SlashCommandParser.addCommandObject(stContext.SlashCommand.fromProps({
+		name: "ics-create-scene",
+		callback: CreateSceneCommand,
+		unnamedArgumentList: [
+			stContext.SlashCommandArgument.fromProps({
+				description: 'First message index',
+				typeList: stContext.ARGUMENT_TYPE.NUMBER,
+				isRequired: true,
+			}),
+			stContext.SlashCommandArgument.fromProps({
+				description: 'Last message index',
+				typeList: stContext.ARGUMENT_TYPE.NUMBER,
+				isRequired: true,
+			}),
+		],
+		helpString: `
+		<div>
+			Create a Chronicle Scene from the specified range of messages using AI. Inclusive range, must be at least 2 messages long.
+		</div>
+		<div>
+			<strong>Examples:</strong>
+			<pre><code class="language-stscript">/ics-create-scene 8 16</code></pre>
 		</div>
 		`
 	}));
@@ -1692,5 +1792,16 @@ jQuery(async () =>
 		`
 	}));
 
+	console.log("[ICS] Initialization step complete: Slash commands registered");
 	console.log("[ICS] Inline Chronicle Scenes - Ready");
+}
+
+jQuery(() =>
+{
+	console.log("[ICS] DOM ready callback entered");
+	InitializeExtension().catch(error =>
+	{
+		console.error("[ICS] Initialization failed:", error);
+		globalThis.toastr?.error?.("[ICS] Initialization failed. See the browser console for details.");
+	});
 });

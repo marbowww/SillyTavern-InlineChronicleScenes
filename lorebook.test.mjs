@@ -9,7 +9,6 @@ import {
 	getChronicleMetadata,
 	isChronicleEntry,
 	findChronicleEntry,
-	computeNextSceneNumber,
 	decideSceneAction,
 	kChronicleMarker,
 	kChronicleErrorCodes,
@@ -65,25 +64,9 @@ function check(name, condition, detail = "")
 	check("returns null for bad data", findChronicleEntry(null, 1) === null);
 }
 
-// 4. computeNextSceneNumber
+// 4. decideSceneAction (repeat-run decision table)
 {
-	const data = {
-		entries: {
-			1: { [kChronicleMarker]: { version: 1, sceneNumber: 1 } },
-			2: { comment: "ordinary" },
-			3: { [kChronicleMarker]: { version: 1, sceneNumber: 3 } },
-		},
-	};
-	check("next number is max+1", computeNextSceneNumber(data) === 4);
-	check("empty entries -> 1", computeNextSceneNumber({ entries: {} }) === 1);
-	check("no entries -> 1", computeNextSceneNumber({}) === 1);
-	check("null data -> 1", computeNextSceneNumber(null) === 1);
-	check("ignores ordinary entries", computeNextSceneNumber({ entries: { 1: { comment: "x" } } }) === 1);
-}
-
-// 5. decideSceneAction (repeat-run decision table)
-{
-	const ownedEntry = { uid: 10, [kChronicleMarker]: { version: 1, sceneNumber: 1 } };
+	const ownedEntry = { uid: 10, [kChronicleMarker]: { version: 1 } };
 	const ordinaryEntry = { uid: 20, comment: "ordinary" };
 	const lorebookData = { entries: { 10: ownedEntry, 20: ordinaryEntry } };
 
@@ -97,6 +80,9 @@ function check(name, condition, detail = "")
 	const overwrite = decideSceneAction({ lorebookData, existingRecord: { entryUid: 10 }, confirmOverwrite: true });
 	check("exact owned match with confirmation -> overwrite", overwrite.action === "overwrite");
 	check("overwrite returns owned entry", overwrite.entry === ownedEntry);
+
+	const createNew = decideSceneAction({ lorebookData, existingRecord: { entryUid: 10 }, createNewEntry: true });
+	check("exact owned match with create-new choice -> create", createNew.action === "create");
 
 	// No existing record -> create.
 	check(

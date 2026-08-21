@@ -16,7 +16,6 @@ import {
 	getChronicleMetadata,
 	isChronicleEntry,
 	findChronicleEntry,
-	computeNextSceneNumber,
 	decideSceneAction,
 } from "./lorebook-meta.js";
 
@@ -29,7 +28,6 @@ export {
 	getChronicleMetadata,
 	isChronicleEntry,
 	findChronicleEntry,
-	computeNextSceneNumber,
 	decideSceneAction,
 };
 
@@ -92,7 +90,6 @@ export function createDraftEntry(lorebookName, lorebookData, sourceMetadata)
 		start: sourceMetadata.start,
 		end: sourceMetadata.end,
 		fingerprint: sourceMetadata.fingerprint,
-		sceneNumber: sourceMetadata.sceneNumber ?? 0,
 	};
 
 	return entry;
@@ -108,7 +105,7 @@ export async function saveDisabledDraft(lorebookName, lorebookData)
 	catch { }
 }
 
-export async function commitSceneEntry(context, target, entry, sceneData, sceneNumber)
+export async function commitSceneEntry(context, target, entry, sceneData)
 {
 	const { lorebookName, lorebookData } = target;
 
@@ -129,7 +126,6 @@ export async function commitSceneEntry(context, target, entry, sceneData, sceneN
 		start: sceneData.start,
 		end: sceneData.end,
 		fingerprint: sceneData.fingerprint,
-		sceneNumber,
 	};
 
 	const scenes = getChronicleMetadata(context).filter(rec => !(rec.lorebookName === lorebookName && rec.entryUid === entry.uid));
