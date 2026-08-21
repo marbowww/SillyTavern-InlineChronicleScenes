@@ -6,8 +6,9 @@
 
 export const kExtensionName = "InlineChronicleScenes";
 export const kExtensionFolderPath = `scripts/extensions/third-party/${kExtensionName}`;
-export const kSettingsFile = `${kExtensionFolderPath}/settings.html`;
-export const kDefaultsFile = `${kExtensionFolderPath}/defaults.json`;
+const kExtensionResourceBaseUrl = new URL("./", import.meta.url);
+export const kSettingsFile = new URL("settings.html", kExtensionResourceBaseUrl).href;
+export const kDefaultsFile = new URL("defaults.json", kExtensionResourceBaseUrl).href;
 export const kExtraDataKey = "ICS_Data";
 export const kOriginalMessagesKey = "OriginalMessages";
 export const kMessageEstimatedTokenCountKey = "EstimatedTokens";
